@@ -75,8 +75,8 @@ def status_response(job, records=None):
         levels = by_file.get(entry["path"])
         if levels and item["status"] != "skipped":
             item["levels"] = {level: _summary(statuses) for level, statuses in levels.items()}
-            # the file's own status follows the level that has been worked on so far
-            item["status"] = _summary(levels.get("unit", []))
+            active = levels.get("unit", []) + levels.get("edge", [])
+            item["status"] = _summary(active)
         files.append(item)
 
     progress = job.get("progress") or {"total": 0, "done": 0, "by_status": dict(_EMPTY_COUNTS)}

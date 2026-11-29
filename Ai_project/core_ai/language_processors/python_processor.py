@@ -974,7 +974,9 @@ class PythonProcessor(ILanguageProcessorStrategy):
                     classes_map[class_name] = {"methods": [], "inherits": inherits, "node": node}
             
             # جمع module-level functions
-            elif isinstance(node, ast.FunctionDef) and not any(isinstance(p, ast.ClassDef) for p in ast.walk(tree) if hasattr(p, 'body') and node in getattr(p, 'body', [])):
+            elif isinstance(node, ast.FunctionDef) and not any(
+                isinstance(parent, ast.ClassDef) and node in parent.body for parent in ast.walk(tree)
+            ):
                 func_name = node.name
                 if func_name not in node_ids:
                     node_ids.add(func_name)

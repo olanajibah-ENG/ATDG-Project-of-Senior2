@@ -140,7 +140,9 @@ TESTGEN_MAX_REQUESTS_PER_JOB = 30
 # Free models spend part of this on their own reasoning; 2000 cut real answers off mid-file.
 TESTGEN_LLM_MAX_TOKENS = 4000
 # None = the client's own model order.
-TESTGEN_LLM_MODEL = None
+TESTGEN_LLM_MODEL = os.getenv("TESTGEN_LLM_MODEL", "").strip() or None
+TESTGEN_UNIT_PROMPT = os.getenv("TESTGEN_UNIT_PROMPT", "unit-v4")
+TESTGEN_EVAL_TAG = os.getenv("TESTGEN_EVAL_TAG", "").strip()
 # S3 — isolated run. Only the testgen_sandbox_worker (queue test_sandbox) starts containers.
 TEST_RUNS_COLLECTION = 'test_runs'
 TESTGEN_SANDBOX_IMAGE = os.environ.get('TESTGEN_SANDBOX_IMAGE', 'autotest-sandbox:py3.10-s4')

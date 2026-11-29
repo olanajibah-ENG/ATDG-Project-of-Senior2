@@ -19,6 +19,8 @@ def new_job(*, user_id, project_id, version_number, paths, levels, files, now=No
     """A fresh job document (see specs/001-test-job-plan/data-model.md)."""
     now = now or datetime.utcnow()
     return {
+        "llm_reservations": [],
+        "llm_requests": 0,
         "job_id": new_job_id(),
         "user_id": str(user_id),
         "project_id": project_id,
@@ -66,7 +68,7 @@ def new_record(job_id, unit, level, now=None):
     }
 
 
-def new_attempt(*, job_id, record_id, unit_id, level, purpose, prompt_version, request_hash, now=None):
+def new_attempt(*, job_id, record_id, unit_id, level, purpose, prompt_version, request_hash, now=None, eval_tag=None):
     return {
         "attempt_id": "a_" + uuid.uuid4().hex[:10],
         "job_id": job_id,
@@ -76,6 +78,7 @@ def new_attempt(*, job_id, record_id, unit_id, level, purpose, prompt_version, r
         "purpose": purpose,
         "prompt_version": prompt_version,
         "request_hash": request_hash,
+        **({"eval_tag": eval_tag} if eval_tag else {}),
         "reused": False,
         "model": None,
         "prompt_tokens": 0,

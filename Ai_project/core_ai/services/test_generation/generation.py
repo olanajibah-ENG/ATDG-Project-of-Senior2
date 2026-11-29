@@ -9,17 +9,20 @@ tasks short, shows progress after every unit, and loses at most one unit if the 
 
 Nothing here can set a record to `ready`.
 """
-from core_ai.services.test_generation import assembler
+from core_ai.services.test_generation import assembler, planner
+from django.conf import settings
+
 from core_ai.services.test_generation.acceptance import test_sha256
+from core_ai.services.test_generation.validation.contract_metrics import contract_metrics
 from core_ai.services.test_generation.languages.base import adapter_for
 from core_ai.services.test_generation.languages.python_adapter import is_python, split_unit_id
-from core_ai.services.test_generation.llm_facade import ModelUnavailable
+from core_ai.services.test_generation.llm_facade import DispatchPending, ModelUnavailable, RequestLimit
 from core_ai.services.test_generation.records import new_record
 from core_ai.services.test_generation.runner import PassResult
 from core_ai.services.test_generation.statuses import (
-    Actor, JobStage, JobStatus, Level, RecordStatus, StopReason,
+    Actor, JobStage, JobStatus, RecordStatus, StopReason,
 )
-from core_ai.services.test_generation.strategies.unit import UnitStrategy
+from core_ai.services.test_generation.strategies import STRATEGIES, active_level
 from core_ai.services.test_generation.validation import validator
 
 STOP_MESSAGES = {
@@ -35,7 +38,7 @@ STOP_MESSAGES = {
 def create_records(job, record_repo):
     """One record per (planned unit, requested level), in plan order."""
     records = [new_record(job["job_id"], unit, level)
-               for unit in job["plan"]["units"] for level in job["levels"]]
+               for unit, level in planner.work_items(job["plan"]["units"], job["levels"])]
     record_repo.create_many(records)
     return len(records)
 
@@ -61,13 +64,14 @@ def _analyses_for(unit, job, reader):
 
 
 def _finish(job, repo, record_repo, *, stop_reason=None):
+    stop_reason = stop_reason or (job.get("error") or {}).get("code")
     counts = record_repo.counts(job["job_id"])
-    if counts.get(RecordStatus.GENERATED, 0) or record_repo.next_repairable(job['job_id']):
+    if counts.get(RecordStatus.READY, 0) or counts.get(RecordStatus.GENERATED, 0) or any(record_repo.next_repairable(job['job_id'], level) for level in STRATEGIES):
         # S3: generated tests are run next. A stop reason is kept on the job and shown at the end.
         repo.update(job["job_id"], {
             "progress": progress_from_records(counts, job["plan"]),
             "stage": JobStage.SANDBOX_RUN, "status": JobStatus.RUNNING,
-            "error": {"code": stop_reason, "message": STOP_MESSAGES[stop_reason]} if stop_reason else None,
+            "error": {"code": stop_reason, "message": STOP_MESSAGES[stop_reason]} if stop_reason else job.get("error"),
         })
         return PassResult(done=True, handover=True)
     fields = {"progress": progress_from_records(counts, job["plan"]), "stage": JobStage.GENERATED}
@@ -88,11 +92,12 @@ def run_generation_pass(job_id, repo, record_repo, attempt_repo, reader, llm, no
     if job is None or job["status"] in JobStatus.FINAL:
         return PassResult(done=True)
 
-    strategy = strategy or UnitStrategy()
-    record = record_repo.next_pending(job_id, Level.UNIT)
+    level = active_level(job, record_repo)
+    record = record_repo.next_pending(job_id, level) if level and (job.get("error") or {}).get("code") != StopReason.MODEL_UNAVAILABLE else None
     if record is None:
         return _finish(job, repo, record_repo)
 
+    strategy = strategy or STRATEGIES[record["level"]]()
     unit = next((u for u in job["plan"]["units"] if u["id"] == record["unit_id"]), None)
     adapter = adapter_for("python", record["file"])
     context = strategy.build_context(unit, _analyses_for(unit, job, reader), adapter) if unit else None
@@ -105,51 +110,64 @@ def run_generation_pass(job_id, repo, record_repo, attempt_repo, reader, llm, no
     else:
         system, user = strategy.build_prompt(context, adapter)
         request_hash = strategy.request_hash(context)
+        eval_tag = settings.TESTGEN_EVAL_TAG
+        if eval_tag:
+            request_hash = test_sha256(f"{request_hash}:{eval_tag}")
         common = dict(job_id=job_id, record_id=record["record_id"], unit_id=record["unit_id"],
-                      level=Level.UNIT, purpose="generate", request_hash=request_hash,
+                      level=level, purpose="generate", request_hash=request_hash,
                       prompt_version=strategy.prompt_version)
+        if eval_tag:
+            common["eval_tag"] = eval_tag
 
         earlier = attempt_repo.find_reusable(request_hash)
         if earlier is not None and validator.looks_cut_off(earlier.get("answer_text")):
             earlier = None          # that answer was cut off mid-file: it is worth asking again
-        if earlier is not None:
-            result = llm.reuse(earlier, **common)
-        else:
-            spent = int(job.get("llm_requests") or 0)
-            if spent >= max_requests:
-                return _finish(job, repo, record_repo, stop_reason=StopReason.REQUEST_LIMIT_REACHED)
-            try:
-                result = llm.complete(system=system, user=user, **common)
-            except ModelUnavailable:
-                # Nothing is wrong with the unit: it stays pending and the job stops here.
-                return _finish(job, repo, record_repo, stop_reason=StopReason.MODEL_UNAVAILABLE)
-            repo.update(job_id, {"llm_requests": spent + 1})
+        try:
+            result = llm.request(jobs=repo, limit=max_requests, n=1, earlier=earlier,
+                                 system=system, user=user, **common)
+        except DispatchPending:
+            return PassResult(done=False, countdown=2)
+        except RequestLimit:
+            repo.update(job_id, {"error": {"code": StopReason.REQUEST_LIMIT_REACHED,
+                                          "message": STOP_MESSAGES[StopReason.REQUEST_LIMIT_REACHED]}})
+            record_repo.update(record["record_id"], {"budget_blocked": True})
+            return PassResult(done=False)
+        except ModelUnavailable:
+            return _finish(job, repo, record_repo, stop_reason=StopReason.MODEL_UNAVAILABLE)
 
         python_paths = [f["path"] for f in job["files"] if is_python(f.get("file_type"), f.get("path"))]
-        checked = validator.validate(result.text, unit_id=record["unit_id"], level=Level.UNIT,
+        checked = validator.validate(result.text, unit_id=record["unit_id"], level=level,
                                      allowed_roots=adapter.allowed_import_roots(python_paths), context=context)
-        attempt_repo.set_validation(result.attempt_id, checked.as_dict())
+        metrics = contract_metrics(checked.code, context) if checked.ok else {}
+        attempt_repo.set_validation(result.attempt_id, {**checked.as_dict(), **metrics})
 
         fields = {"model": result.model, "prompt_version": strategy.prompt_version, "reused": result.reused}
+        if eval_tag:
+            fields["eval_tag"] = eval_tag
         if checked.ok:
             to_status = RecordStatus.GENERATED
             fields.update(
                 reason_code=None, reason_detail=None,
-                test_path=assembler.test_path(record["unit_id"], Level.UNIT),
+                test_path=assembler.test_path(record["unit_id"], level),
                 test_code=assembler.assemble(checked.code, unit_id=record["unit_id"],
-                                             body_hash=record.get("body_hash"), job_id=job_id),
+                                             level=level, body_hash=record.get("body_hash"), job_id=job_id),
             )
         else:
             to_status = RecordStatus.GENERATION_FAILED
             fields.update(reason_code=checked.reason_code, reason_detail=checked.reason_detail)
         fields["attempts"] = [{
             "n": 1, "purpose": "generate", "attempt_id": result.attempt_id, "run_id": None,
+            "prompt_version": strategy.prompt_version,
+            "input_tokens": result.prompt_tokens,
+            **metrics,
+            **({"eval_tag": eval_tag} if eval_tag else {}),
             "outcome": "written" if checked.ok else "invalid",
             "cause": None if checked.ok else checked.reason_code,
             "test_sha256": test_sha256(fields.get("test_code") or checked.code or result.text),
             "changed_assertions": [], "created_at": now,
         }]
-        record_repo.transition(record["record_id"], to_status, Actor.GENERATE, fields)
+        if not record_repo.publish(record["record_id"], to_status, Actor.GENERATE, fields):
+            return PassResult(done=False)
 
     repo.update(job_id, {
         "status": JobStatus.RUNNING, "stage": JobStage.GENERATING,

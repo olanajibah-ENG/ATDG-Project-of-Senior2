@@ -39,6 +39,7 @@ class SkipReason:
     ANALYSIS_FAILED = "analysis_failed"
     NO_UNITS = "no_units"
     EMPTY_OR_ABSTRACT = "empty_or_abstract"
+    NO_EDGE_CONDITIONS = "no_edge_conditions"
     BODY_TRUNCATED = "body_truncated"
     PRIVATE = "private"
     SYNTAX_ERROR = "syntax_error"

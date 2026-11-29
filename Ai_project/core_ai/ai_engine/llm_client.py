@@ -169,6 +169,7 @@ class LLMClient:
         temperature: float = 0.0,
         max_tokens: int = 4000,
         force_request: bool = False,
+        strict_model: bool = False,
     ) -> dict:
         """Like call_model, but also says which model answered and what it cost.
 
@@ -178,6 +179,7 @@ class LLMClient:
         content, used_model, usage = LLMClient._sweep(
             system_prompt, user_prompt,
             force_request=force_request, model=model, temperature=temperature, max_tokens=max_tokens,
+            strict_model=strict_model,
         )
         return {
             "text": content,
@@ -195,6 +197,7 @@ class LLMClient:
         model: str | None = None,
         temperature: float = 0.7,
         max_tokens: int = 4000,
+        strict_model: bool = False,
     ) -> tuple:
         """One request, swept over the model list. → (text, model, usage dict)."""
         api_key = getattr(settings, "OPENROUTER_API_KEY", None)
@@ -212,7 +215,9 @@ class LLMClient:
             {"role": "user", "content": user_prompt},
         ]
 
-        candidates = LLMClient._ordered_models(model)
+        if strict_model and not model:
+            raise ValueError("A model is required when fallback is disabled")
+        candidates = [model] if strict_model else LLMClient._ordered_models(model)
         last_error = "no model tried"
 
         for round_no in range(LLMClient.ROUNDS):

@@ -12,23 +12,24 @@ from core_ai.services.test_generation.validation.repair_guards import check
 from .fake_sandbox import junit_fail
 from .helpers import build_analysis
 
-CODE = "def value():\n    return 1\n"
+CODE = "def value():\n    \"\"\"Return zero for this unit.\"\"\"\n    return 1\n"
 TEST = "from example import value\n\ndef test_value():\n    assert value() == 1\n"
 FIX = "VERDICT: fix_test\nREASON: correct expected result\n```python\n" + TEST + "```"
 
 
 @pytest.fixture
-def job(repo, reader, records):
+def job(repo, reader, records, request):
     from core_ai.models.testgen import new_job
     file = dict(path="example.py", file_id="src", file_type="python")
     analysis = build_analysis(CODE)
     reader.add_file("src", file["path"], analysis=analysis, content=CODE)
     reader.add_version("project", 1, ["src"])
-    j = new_job(user_id=1, project_id="project", version_number=1, paths=[], levels=["unit"], files=[file])
+    level = getattr(request, "param", "unit")
+    j = new_job(user_id=1, project_id="project", version_number=1, paths=[], levels=[level], files=[file])
     unit = adapter_for("python").list_units("example.py", analysis)[0][0]
     j.update(status="running", stage="preflight", plan={"units": [unit], "skipped": []}, records_created=True)
     repo.create(j)
-    records.create_many([new_record(j["job_id"], unit, "unit")])
+    records.create_many([new_record(j["job_id"], unit, level)])
     return j["job_id"]
 
 
@@ -45,8 +46,9 @@ def start_generation(job, repo, reader, records, attempts, sandbox):
     return rec, name
 
 
+@pytest.mark.parametrize("job", ["unit", "edge"], indirect=True)
 @pytest.mark.parametrize("reply,reason", [(FIX, None),
-    ("VERDICT: suspect_code\nLOCATION: example.py:2\nEXPECTED: zero\nEXPLANATION: returns one", "suspected_code_bug"),
+    ("VERDICT: suspect_code\nLOCATION: example.py:2\nQUOTE: Return zero for this unit.\nOBSERVED: 1\nEXPECTED: 0\nEXPLANATION: returns one", "suspected_code_bug"),
     ("VERDICT: fix_test\nREASON: repeat\n```python\n" + TEST.replace("== 1", "== 0") + "```", "assertion"),
     ("malformed", "assertion")])
 def test_job_through_repair_and_final_run(job, repo, reader, records, attempts, runs, sandbox, snapshots_repo, reply, reason):
@@ -70,10 +72,12 @@ def test_job_through_repair_and_final_run(job, repo, reader, records, attempts, 
         repairs = [a for a in attempts.list(job) if a["purpose"] == "repair"]
         assert len({a["request_hash"] for a in repairs}) == 2
         assert all(not a["reused"] for a in repairs)
-        assert record["attempts"][-1]["rejection"]["rule"] == "invalid_repair_format"
+        assert record["attempts"][-1]["rejection"]["rule"] == "invalid_answer"
     assert all(a["repair_of"] for a in attempts.list(job) if a["purpose"] == "repair")
     if not reason:
         assert record["evidence"]["repaired"] and record["evidence"]["attempt"] == 2
+        assert record["test_path"] == rec["test_path"]
+        assert record["test_path"].endswith(f"__{record['level']}.py")
         assert len(j["flaky"]["runs"]) == 2
         assert snapshots_repo.get(job)["final_run_id"] == j["final_run_id"]
     else:
@@ -213,3 +217,72 @@ def test_probe_classifies_direct_and_internal_failures(job, repo, reader, record
     if not probe:
         assert repo.get(job)["preflight"]["probe"]["not_probed"] == ["requests"]
         assert repo.get(job)["stage"] == "generating"
+
+def test_mixed_tiers_repair_before_edge_and_repair_after_final(
+        job, repo, reader, records, attempts, runs, sandbox, snapshots_repo):
+    import io
+    import zipfile
+    from core_ai.services.test_generation.bundle import build_bundle
+
+    current = repo.get(job)
+    unit = current["plan"]["units"][0]
+    unit["edge_hints"] = [{"kind": "comparison", "expression": "n <= 5"}]
+    repo.update(job, {"levels": ["unit", "edge"], "plan": current["plan"]})
+    records.create_many([new_record(job, unit, "edge")])
+    unit_name = "test_value__unit_1"
+    edge_name = "test_value__edge_1"
+    sandbox.script["final"] = [{"exit_code": 1, "junit": junit_fail(
+        [unit_name, edge_name], edge_name, "AssertionError")}]
+    unit_record, _ = start_generation(job, repo, reader, records, attempts, sandbox)
+    for _ in range(40):
+        current = repo.get(job)
+        if current["status"].startswith("completed"):
+            break
+        stage = current["stage"]
+        if stage == "generating":
+            model = lambda *args, **kwargs: {"text": TEST.replace("== 1", "== 0")}
+            generation.run_generation_pass(job, repo, records, attempts, reader, LLMFacade(model, attempts), datetime.utcnow())
+        elif stage == "repairing":
+            def model(system, user, **kwargs):
+                if "fails_with_others" in user:
+                    assert "edge_hints" in user and "n <= 5" in user
+                return {"text": FIX}
+            repair.run_repair_pass(job, jobs=repo, records=records, attempts=attempts, reader=reader,
+                                   llm=LLMFacade(model, attempts))
+        else:
+            run_sandbox_pass(job, repo, records, runs, reader, sandbox, datetime.utcnow())
+    assert current["status"] == "completed"
+    assert [(a["level"], a["purpose"]) for a in attempts.list(job)] == [
+        ("unit", "generate"), ("unit", "repair"), ("edge", "generate"), ("edge", "repair")]
+    edge, = records.list(job, level="edge")
+    assert edge["attempts"][-1]["cause"] == "fails_with_others"
+    assert edge["evidence"]["repaired"]
+    paths = {edge["test_path"], unit_record["test_path"]}
+    combined = [s for s in sandbox.specs if "_final_" in s.run_id]
+    assert len(combined) >= 2 and all(set(s.test_paths) == paths for s in combined)
+    assert any(s.test_paths == [edge["test_path"]] for s in sandbox.specs[
+        sandbox.specs.index(combined[0]) + 1:sandbox.specs.index(combined[1])])
+    _, data = build_bundle(current, records.list(job), runs.get(current["final_run_id"]))
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        assert edge["test_path"] in archive.namelist()
+        assert unit_record["test_path"].replace("generated/", "generated/unit/") in archive.namelist()
+
+
+@pytest.mark.parametrize("kind", ["raises", "warns"])
+def test_repair_keeps_exception_and_warning_checks(kind):
+    target = "ValueError" if kind == "raises" else "UserWarning"
+    original = f"def test_x():\n    with pytest.{kind}({target}):\n        value()"
+    assert not check(original, "def test_x():\n    assert value() == 1", "value", None).ok
+    assert check(original, original.replace("with pytest", "n = 1\n    with pytest"), "value", None).ok
+
+
+@pytest.mark.parametrize("explicit,message,body,expected", [
+    (None, "Failed: DID NOT RAISE ValueError", "", "Failed"),
+    (None, "", "E   Failed: DID NOT RAISE ValueError", "Failed"),
+    ("pkg.Custom", "Failed: DID NOT RAISE ValueError", "", "Custom"),
+    (None, "Failed: Timeout >5.0s", "", "Timeout"),
+    (None, "unrelated", "", None),
+])
+def test_result_type_precedence(explicit, message, body, expected):
+    from core_ai.services.test_generation.results import _error_type
+    assert _error_type(explicit, message, body) == expected

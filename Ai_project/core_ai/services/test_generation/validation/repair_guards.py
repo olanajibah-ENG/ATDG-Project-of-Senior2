@@ -1,4 +1,5 @@
 import ast
+from collections import Counter
 from dataclasses import dataclass, field
 from itertools import zip_longest
 
@@ -24,7 +25,7 @@ def _checks(func):
                 checks.append(", ".join(ast.unparse(arg) for arg in value.args))
             else:
                 checks.append(ast.unparse(value))
-        elif isinstance(node, ast.Call) and ast.unparse(node.func).endswith(".raises"):
+        elif isinstance(node, ast.Call) and ast.unparse(node.func).endswith((".raises", ".warns")):
             checks.append(", ".join(ast.unparse(arg) for arg in node.args))
     return checks
 
@@ -71,6 +72,11 @@ def _called(func, tree, unit, cls):
     return _calls_unit(func, tree, cls, unit)
 
 
+def _expectations(func):
+    return Counter(ast.unparse(node.func) for node in ast.walk(func)
+                   if isinstance(node, ast.Call) and ast.unparse(node.func) in {"pytest.raises", "pytest.warns"})
+
+
 def check(original_code, repaired_code, unit_name, class_name):
     tree = ast.parse(repaired_code)
     try:
@@ -98,6 +104,14 @@ def check(original_code, repaired_code, unit_name, class_name):
                    and n.args and ast.unparse(n.args[0]) in {"Exception", "BaseException"})
     if original and generic_raises(tree) > generic_raises(original):
         return GuardResult(False, "generic_raises")
+    old_by_name = {f.name: f for f in before}
+    for func in functions:
+        previous = old_by_name.get(func.name)
+        if previous is None:
+            continue
+        removed = _expectations(previous) - _expectations(func)
+        if removed:
+            return GuardResult(False, "fewer_asserts", ", ".join(sorted(removed)))
     if len(functions) < len(before):
         return GuardResult(False, "fewer_tests")
     if sum(len(_checks(f)) for f in functions) < sum(len(_checks(f)) for f in before):

@@ -64,10 +64,12 @@ def parse_junit(text):
 
 def _error_type(type_attr, message, body):
     """`type=` when pytest writes it, else the last `E   Name:` line, else Timeout for pytest-timeout."""
-    if (message or "").startswith(_PER_TEST_TIMEOUT) or (body or "").find("Timeout >") >= 0:
-        return "Timeout"
     if type_attr:
         return type_attr.rsplit(".", 1)[-1]
+    if (message or "").startswith(_PER_TEST_TIMEOUT) or (body or "").find("Timeout >") >= 0:
+        return "Timeout"
+    if "Failed: DID NOT RAISE" in (message or "") or "Failed: DID NOT RAISE" in (body or ""):
+        return "Failed"
     found = _ERROR_LINE.findall(body or "") or _ERROR_LINE.findall(message or "")
     if found:
         return found[-1].rsplit(".", 1)[-1]

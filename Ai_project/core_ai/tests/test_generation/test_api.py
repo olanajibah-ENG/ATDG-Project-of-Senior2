@@ -120,7 +120,7 @@ def test_plan_shape(repo, reader, make_project, enqueued):
     assert all(set(u) == {"id", "file", "kind"} for u in response.data["units"])    # no internals
     assert {"id": "game.py::Student.enroll", "file": "game.py", "kind": "method"} in response.data["units"]
     assert response.data["skipped"] == [{"path": "app.js", "reason": "unsupported_language"}]
-    assert response.data["work_items_count"] == 42
+    assert response.data["work_items_count"] == 35
 
 
 def test_plan_before_the_first_pass_is_409(repo, reader, make_project, enqueued):
@@ -163,8 +163,8 @@ def test_status_after_planning(repo, reader, make_project, enqueued):
     data = _get(views.JobDetailView, job_id).data
 
     assert (data["status"], data["stage"]) == ("completed", "planned")
-    assert data["progress"]["total"] == 42 and data["progress"]["done"] == 0
-    assert data["progress"]["by_status"]["pending"] == 42
+    assert data["progress"]["total"] == 35 and data["progress"]["done"] == 0
+    assert data["progress"]["by_status"]["pending"] == 35
     assert data["progress"]["by_status"]["skipped"] == 1
     assert {"path": "app.js", "status": "skipped", "reason": "unsupported_language"} in data["files"]
     assert {"path": "game.py", "status": "pending"} in data["files"]

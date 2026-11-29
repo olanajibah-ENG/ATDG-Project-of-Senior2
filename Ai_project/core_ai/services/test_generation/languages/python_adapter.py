@@ -64,18 +64,23 @@ def _is_abstract(entry):
     return any("abstractmethod" in str(d) for d in entry.get("decorators") or [])
 
 
-def _classify(entry):
+def _classify(entry, edge_requested):
     name = entry.get("name") or ""
     if _is_private(name):
         return SkipReason.PRIVATE
-    if _is_abstract(entry) or _is_empty_body(entry.get("body")):
+    body = entry.get("body")
+    if edge_requested and not _is_abstract(entry) and (
+        entry.get("body_truncated") or not isinstance(body, str) or not body.strip()
+    ):
+        return SkipReason.BODY_TRUNCATED
+    if _is_abstract(entry) or _is_empty_body(body):
         return SkipReason.EMPTY_OR_ABSTRACT
     if entry.get("body_truncated"):
         return SkipReason.BODY_TRUNCATED
     return None
 
 
-def list_units(file_path, analysis):
+def list_units(file_path, analysis, *, edge_requested=False):
     """→ (units, skips). A unit is {id, file, kind, body_hash, line}."""
     data = class_data(analysis)
     entries = []
@@ -91,7 +96,7 @@ def list_units(file_path, analysis):
     units, skips = [], []
     for class_name, entry in entries:
         uid = unit_id(file_path, entry.get("name"), class_name)
-        reason = _classify(entry)
+        reason = _classify(entry, edge_requested)
         if reason:
             skips.append({"path": file_path, "unit": uid, "reason": reason, "line": entry.get("line_start") or 0})
         else:

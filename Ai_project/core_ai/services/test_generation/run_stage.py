@@ -12,6 +12,7 @@ without it. The job's coverage comes only from the final run in which every test
 from dataclasses import dataclass, replace
 from django.conf import settings
 from . import flaky, snapshots
+from .strategies import STRATEGIES, active_level
 
 from core_ai.services.test_generation import acceptance, coverage, results
 from core_ai.services.test_generation.generation import progress_from_records
@@ -58,12 +59,10 @@ def _cut(text, limit):
 def _sandbox_unavailable(record_repo, job_id, message):
     """The version could not be made available: every waiting record ends environment_error."""
     verdict = results.Verdict(RecordStatus.ENVIRONMENT_ERROR, RunReason.SANDBOX_UNAVAILABLE, message)
-    while True:
-        record = record_repo.next_generated(job_id)
-        if record is None:
-            return
-        acceptance.reject(record_repo, record, verdict=verdict)
-        record_repo.update(record["record_id"], {"executed": False})
+    for level in STRATEGIES:
+        while record := record_repo.next_generated(job_id, level):
+            acceptance.reject(record_repo, record, verdict=verdict)
+            record_repo.update(record["record_id"], {"executed": False})
 
 
 def finish(job, repo, record_repo, executor):
@@ -127,10 +126,14 @@ def run_sandbox_pass(job_id, repo, record_repo, run_repo, reader, executor, now,
         state["runs"] = 0
         repo.update(job_id, {"sandbox": state, "stage": JobStage.SANDBOX_RUN, "status": JobStatus.RUNNING})
 
-    record = record_repo.next_generated(job_id)
+    level = active_level(job, record_repo)
+    record = record_repo.next_generated(job_id, level) if level else None
     if record is None:
-        if record_repo.next_repairable(job_id):
+        if level and record_repo.next_repairable(job_id, level):
             repo.update(job_id, {'stage': JobStage.REPAIRING})
+            return PassResult(done=True, handover=True)
+        if level and job.get("records_created") and (job.get("error") or {}).get("code") != "model_unavailable" and record_repo.next_pending(job_id, level):
+            repo.update(job_id, {"stage": JobStage.GENERATING})
             return PassResult(done=True, handover=True)
         return _final_run_pass(job, state, repo, record_repo, run_repo, reader, executor, now, limits, adapter)
 
@@ -219,7 +222,7 @@ def _final_run_pass(job, state, repo, record_repo, run_repo, reader, executor, n
         finish(job, repo, record_repo, executor)
         return PassResult(done=True)
 
-    ready = [r for r in record_repo.list(job_id, status=RecordStatus.READY) if r["level"] == "unit"]
+    ready = [r for r in record_repo.list(job_id, status=RecordStatus.READY) if r["level"] in STRATEGIES]
     if not ready:
         return _end_final(job, state, repo, record_repo, executor, coverage.unavailable("no_ready_tests"))
 

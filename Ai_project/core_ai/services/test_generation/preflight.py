@@ -9,6 +9,7 @@ from pathlib import PurePosixPath
 
 from django.conf import settings
 
+from .strategies import STRATEGIES
 from .generation import progress_from_records
 from .runner import PassResult
 from .sandbox.executor import InstallRequest, ProbeRequest
@@ -130,6 +131,8 @@ def run_preflight_pass(job_id, *, jobs, records, envs, executor, reader, adapter
                                          if info.get("error_type") and n not in missing_modules])
     state["detail"] = (state.get("failure") or [None, None])[1]
     for record in records.list(job_id, status=RecordStatus.PENDING):
+        if record["level"] not in STRATEGIES:
+            continue
         failure = state.get("failure")
         for name in sorted(deps.get(record["file"], ())):
             info = probe.get(name, {})
@@ -140,7 +143,7 @@ def run_preflight_pass(job_id, *, jobs, records, envs, executor, reader, adapter
         if failure:
             records.transition(record["record_id"], RecordStatus.ENVIRONMENT_ERROR, Actor.PREFLIGHT,
                                {"reason_code": failure[0], "reason_detail": failure[1]})
-    failed = not records.next_pending(job_id, "unit")
+    failed = not any(records.next_pending(job_id, level) for level in STRATEGIES)
     state["status"] = "failed" if failed else outcome
     error = None
     if failed:

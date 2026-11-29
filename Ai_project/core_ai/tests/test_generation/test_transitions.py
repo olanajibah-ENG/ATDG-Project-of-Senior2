@@ -56,3 +56,24 @@ def test_metadata_and_attempt_updates_are_scoped_to_the_record():
     assert repo.get(other).get("run_id") is None and repo.get(other)["attempts"] == []
     with pytest.raises(StatusNotAllowed):
         repo.update(target, {"status": "generated"})
+
+@pytest.mark.parametrize("method,status", [
+    ("next_pending", "pending"), ("next_generated", "generated"), ("next_repairable", "test_failed"),
+])
+def test_selectors_isolate_each_level(method, status):
+    from unittest.mock import Mock
+    from core_ai.services.test_generation.records import MongoRecordRepo
+
+    repo = InMemoryRecordRepo()
+    for level in ("integration", "edge", "unit"):
+        put_record(repo, status=status, level=level, reason_code="assertion")
+    collection = Mock()
+    collection.find.return_value = []
+    collection.find_one.return_value = None
+    mongo = MongoRecordRepo(collection)
+    for level in ("unit", "edge"):
+        assert getattr(repo, method)("job_1", level)["level"] == level
+        getattr(mongo, method)("job_1", level)
+        query_method = collection.find if method == "next_repairable" else collection.find_one
+        query = query_method.call_args.args[0]
+        assert (query["job_id"], query["level"]) == ("job_1", level)

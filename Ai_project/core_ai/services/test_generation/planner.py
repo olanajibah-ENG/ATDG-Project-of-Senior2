@@ -1,10 +1,18 @@
 """Builds the plan of a job: planned units, everything skipped with its reason, and the work-item count.
 
-In S1 a work item is simply (unit, level): work_items_count = units × requested levels. Edge and
-integration planning refine this in later slices.
+Each work item pairs one planned unit with one applicable requested level.
 """
 from core_ai.services.test_generation.graphify import queries
 from core_ai.services.test_generation.languages import python_adapter
+from .languages.python_hints import edge_hints
+from .statuses import Level
+
+
+def work_items(units, levels):
+    for unit in units:
+        for level in levels:
+            if level != Level.EDGE or unit.get('edge_hints'):
+                yield unit, level
 
 
 def build_plan(ready_files, skipped_files, levels, project_graph=None):
@@ -18,7 +26,7 @@ def build_plan(ready_files, skipped_files, levels, project_graph=None):
         skipped.append({"path": entry["path"], "reason": entry["reason"]})
 
     for path, analysis in sorted(ready_files, key=lambda item: item[0]):
-        file_units, file_skips = python_adapter.list_units(path, analysis)
+        file_units, file_skips = python_adapter.list_units(path, analysis, edge_requested=Level.EDGE in levels)
         if not file_units and any("unit" not in s for s in file_skips):
             no_unit_paths.append(path)
         for unit in file_units:
@@ -26,8 +34,15 @@ def build_plan(ready_files, skipped_files, levels, project_graph=None):
             unit.pop("line", None)
             unit["callees"] = queries.callees(project_graph, unit["id"]) if project_graph else []
             unit["externals"] = queries.externals(project_graph, unit["id"]) if project_graph else []
+            if Level.EDGE in levels:
+                _, entry = python_adapter.find_entry(analysis, unit["id"])
+                hints, reason = edge_hints((entry or {}).get("body"))
+                if reason and levels == [Level.EDGE]:
+                    skipped.append({"path": path, "unit": unit["id"], "reason": reason})
+                    continue
+                unit["edge_hints"] = hints
             units.append(unit)
         skipped.extend(file_skips)
 
-    plan = {"units": units, "skipped": skipped, "work_items_count": len(units) * len(levels)}
+    plan = {"units": units, "skipped": skipped, "work_items_count": sum(1 for _ in work_items(units, levels))}
     return plan, no_unit_paths

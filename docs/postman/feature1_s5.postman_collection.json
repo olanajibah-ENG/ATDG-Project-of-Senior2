@@ -1,0 +1,566 @@
+{
+  "info": {
+    "name": "S5 · Manual acceptance",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "type": "string",
+        "value": "{{token}}"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost"
+    },
+    {
+      "key": "project_id",
+      "value": ""
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "task_id",
+      "value": ""
+    },
+    {
+      "key": "version_number",
+      "value": ""
+    },
+    {
+      "key": "job_id",
+      "value": ""
+    },
+    {
+      "key": "record_id",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "01 · 01_correct · edge",
+      "item": [
+        {
+          "name": "1 · Upload 01_correct.zip",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/upm/projects/{{project_id}}/folder-upload/",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": null,
+                  "description": "Select 01_correct.zip"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 202) { pm.collectionVariables.set('task_id',pm.response.json().task_id); for (const k of ['version_number','job_id','record_id']) pm.collectionVariables.unset(k); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2 · Poll upload until completed",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/upm/tasks/{{task_id}}/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const x=pm.response.json(); if(x.status==='completed' && Number(x.version_number)>0) pm.collectionVariables.set('version_number',x.version_number);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3 · Start tests",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/analysis/tests/jobs/",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"project_id\": \"{{project_id}}\",\n  \"version_number\": {{version_number}},\n  \"paths\": [\"registration.py\"],\n  \"levels\": [\"edge\"]\n}"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.response.code===202) pm.collectionVariables.set('job_id',pm.response.json().job_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4 · Poll job until terminal",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/analysis/tests/jobs/{{job_id}}/"
+          }
+        },
+        {
+          "name": "5 · Plan",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/analysis/tests/jobs/{{job_id}}/plan/"
+          }
+        },
+        {
+          "name": "6 · Edge records",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/analysis/tests/jobs/{{job_id}}/records/?level=edge"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const x=pm.response.json();const r=(x.items||[]).find(r=>r.unit_id==='registration.py::Student.enroll'); if(r)pm.collectionVariables.set('record_id',r.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7 · Enrollment record",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/analysis/tests/jobs/{{job_id}}/records/{{record_id}}/"
+          }
+        },
+        {
+          "name": "8 · Coverage",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/analysis/tests/jobs/{{job_id}}/coverage/"
+          }
+        },
+        {
+          "name": "9 · Download bundle",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/analysis/tests/jobs/{{job_id}}/bundle/"
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 · 02_capacity_bug · edge",
+      "item": [
+        {
+          "name": "1 · Upload 02_capacity_bug.zip",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/upm/projects/{{project_id}}/folder-upload/",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": null,
+                  "description": "Select 02_capacity_bug.zip"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 202) { pm.collectionVariables.set('task_id',pm.response.json().task_id); for (const k of ['version_number','job_id','record_id']) pm.collectionVariables.unset(k); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2 · Poll upload until completed",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/upm/tasks/{{task_id}}/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const x=pm.response.json(); if(x.status==='completed' && Number(x.version_number)>0) pm.collectionVariables.set('version_number',x.version_number);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3 · Start tests",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/analysis/tests/jobs/",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"project_id\": \"{{project_id}}\",\n  \"version_number\": {{version_number}},\n  \"paths\": [\"registration.py\"],\n  \"levels\": [\"edge\"]\n}"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.response.code===202) pm.collectionVariables.set('job_id',pm.response.json().job_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4 · Poll job until terminal",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/analysis/tests/jobs/{{job_id}}/"
+          }
+        },
+        {
+          "name": "5 · Plan",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/analysis/tests/jobs/{{job_id}}/plan/"
+          }
+        },
+        {
+          "name": "6 · Edge records",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/analysis/tests/jobs/{{job_id}}/records/?level=edge"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const x=pm.response.json();const r=(x.items||[]).find(r=>r.unit_id==='registration.py::Student.enroll'); if(r)pm.collectionVariables.set('record_id',r.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7 · Enrollment record",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/analysis/tests/jobs/{{job_id}}/records/{{record_id}}/"
+          }
+        },
+        {
+          "name": "8 · Coverage",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/analysis/tests/jobs/{{job_id}}/coverage/"
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 · 03_zero_work · edge",
+      "item": [
+        {
+          "name": "1 · Upload 03_zero_work.zip",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/upm/projects/{{project_id}}/folder-upload/",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": null,
+                  "description": "Select 03_zero_work.zip"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 202) { pm.collectionVariables.set('task_id',pm.response.json().task_id); for (const k of ['version_number','job_id','record_id']) pm.collectionVariables.unset(k); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2 · Poll upload until completed",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/upm/tasks/{{task_id}}/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const x=pm.response.json(); if(x.status==='completed' && Number(x.version_number)>0) pm.collectionVariables.set('version_number',x.version_number);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3 · Start tests",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/analysis/tests/jobs/",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"project_id\": \"{{project_id}}\",\n  \"version_number\": {{version_number}},\n  \"paths\": [\"registration.py\"],\n  \"levels\": [\"edge\"]\n}"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.response.code===202) pm.collectionVariables.set('job_id',pm.response.json().job_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4 · Poll job until terminal",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/analysis/tests/jobs/{{job_id}}/"
+          }
+        },
+        {
+          "name": "5 · Plan",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/analysis/tests/jobs/{{job_id}}/plan/"
+          }
+        },
+        {
+          "name": "6 · Edge records",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/analysis/tests/jobs/{{job_id}}/records/?level=edge"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const x=pm.response.json();const r=(x.items||[]).find(r=>r.unit_id==='registration.py::Student.enroll'); if(r)pm.collectionVariables.set('record_id',r.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8 · Coverage",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/analysis/tests/jobs/{{job_id}}/coverage/"
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 · 01_correct · unit + edge",
+      "item": [
+        {
+          "name": "1 · Upload 01_correct.zip",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/upm/projects/{{project_id}}/folder-upload/",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": null,
+                  "description": "Select 01_correct.zip"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 202) { pm.collectionVariables.set('task_id',pm.response.json().task_id); for (const k of ['version_number','job_id','record_id']) pm.collectionVariables.unset(k); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2 · Poll upload until completed",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/upm/tasks/{{task_id}}/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const x=pm.response.json(); if(x.status==='completed' && Number(x.version_number)>0) pm.collectionVariables.set('version_number',x.version_number);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3 · Start tests",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/analysis/tests/jobs/",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"project_id\": \"{{project_id}}\",\n  \"version_number\": {{version_number}},\n  \"paths\": [\"registration.py\"],\n  \"levels\": [\"unit\",\"edge\"]\n}"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.response.code===202) pm.collectionVariables.set('job_id',pm.response.json().job_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4 · Poll job until terminal",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/analysis/tests/jobs/{{job_id}}/"
+          }
+        },
+        {
+          "name": "5 · Plan",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/analysis/tests/jobs/{{job_id}}/plan/"
+          }
+        },
+        {
+          "name": "6 · Edge records",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/analysis/tests/jobs/{{job_id}}/records/?level=edge"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const x=pm.response.json();const r=(x.items||[]).find(r=>r.unit_id==='registration.py::Student.enroll'); if(r)pm.collectionVariables.set('record_id',r.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6b · Unit records",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/analysis/tests/jobs/{{job_id}}/records/?level=unit"
+          }
+        },
+        {
+          "name": "7 · Enrollment record",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/analysis/tests/jobs/{{job_id}}/records/{{record_id}}/"
+          }
+        },
+        {
+          "name": "8 · Coverage",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/analysis/tests/jobs/{{job_id}}/coverage/"
+          }
+        },
+        {
+          "name": "9 · Download bundle",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/analysis/tests/jobs/{{job_id}}/bundle/"
+          }
+        }
+      ]
+    }
+  ]
+}

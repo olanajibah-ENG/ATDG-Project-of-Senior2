@@ -107,7 +107,13 @@ def run_pass(job_id, repo, reader, request_analysis, now, max_wait_seconds=600,
             error={"code": "analysis_failed", "message": "No selected Python file could be analysed."},
         )
         done = True
-    elif then_generate and Level.UNIT in job["levels"] and plan["units"]:
+    elif job["levels"] == [Level.EDGE] and not plan["work_items_count"]:
+        from .coverage import unavailable
+
+        fields.update(status=JobStatus.COMPLETED, stage=JobStage.PLANNED, error=None,
+                      llm_requests=0, coverage=unavailable("no_ready_tests"))
+        done = True
+    elif then_generate and (Level.UNIT in job["levels"] or Level.EDGE in job["levels"]) and plan["work_items_count"]:
         from core_ai.services.test_generation import generation
 
         job["plan"] = plan
@@ -115,7 +121,7 @@ def run_pass(job_id, repo, reader, request_analysis, now, max_wait_seconds=600,
             generation.create_records(job, record_repo)
         fields.update(
             status=JobStatus.RUNNING, stage=JobStage.PREFLIGHT, error=None,
-            records_created=True, llm_requests=int(job.get("llm_requests") or 0),
+            records_created=True,
             progress=generation.progress_from_records(record_repo.counts(job_id), plan),
         )
         done = False
