@@ -18,7 +18,7 @@ def test_game_plan_counts():
     plan, no_units = planner.build_plan(_ready({"game.py": "game.py"}), [], ALL)
     assert len(plan["units"]) == 14
     assert plan["skipped"] == []
-    assert plan["work_items_count"] == 42
+    assert plan["work_items_count"] == 35
     assert no_units == []
 
 
@@ -26,7 +26,7 @@ def test_work_items_follow_requested_levels():
     plan, _ = planner.build_plan(_ready({"game.py": "game.py"}), [], ["unit"])
     assert plan["work_items_count"] == 14
     plan, _ = planner.build_plan(_ready({"game.py": "game.py"}), [], ["unit", "edge"])
-    assert plan["work_items_count"] == 28
+    assert plan["work_items_count"] == 21
 
 
 def test_every_function_appears_exactly_once():

@@ -6,9 +6,12 @@
 Each has a Mongo implementation for the service and an in-memory one for tests.
 """
 import copy
+from threading import RLock
 from datetime import datetime
 
-from core_ai.services.test_generation.statuses import RECORD_STATUSES, RecordStatus
+from core_ai.services.test_generation.statuses import (
+    RECORD_STATUSES, REPAIRABLE_CAUSES, Actor, IllegalTransition, RecordStatus, sources_of,
+)
 
 
 from core_ai.models.testgen import new_attempt, new_record  # noqa: F401  (re-exported)
@@ -18,10 +21,50 @@ def empty_counts():
     return {name: 0 for name in RECORD_STATUSES}
 
 
+def max_repair_attempts():
+    try:
+        from django.conf import settings
+
+        return int(getattr(settings, "TESTGEN_MAX_REPAIR_ATTEMPTS", 2))
+    except Exception:
+        return 2
+
+
+class ReadyNotAllowed(ValueError):
+    """`ready` is written only through accept_ready(), which only the acceptance gate calls."""
+
+
+class StatusNotAllowed(ValueError):
+    """A status is changed only through transition() (or accept_ready() for `ready`)."""
+
+
+def _refuse_ready(fields):
+    if fields.get("status") == RecordStatus.READY:
+        raise ReadyNotAllowed("a record becomes ready only through the acceptance gate")
+    if "status" in fields:
+        raise StatusNotAllowed("change a record's status through transition()")
+
+
+def _matches_transition(item, to_status, actor):
+    if item["status"] not in sources_of(to_status, actor):
+        return False
+    if actor == Actor.REPAIR and to_status == RecordStatus.GENERATED:
+        return int(item.get("attempts_used") or 0) < max_repair_attempts()
+    return True
+
+
+def _repairable(item):
+    return (item["status"] in (RecordStatus.TEST_FAILED, RecordStatus.GENERATION_FAILED)
+            and item.get("reason_code") in REPAIRABLE_CAUSES
+            and int(item.get("attempts_used") or 0) < max_repair_attempts()
+            and not item.get("repair_closed"))
+
+
 # ── records ─────────────────────────────────────────────────────────────────
 
 class InMemoryRecordRepo:
     def __init__(self):
+        self._lock = RLock()
         self._items = []          # insertion order is the plan's order
 
     def create_many(self, records):
@@ -42,15 +85,70 @@ class InMemoryRecordRepo:
 
     def next_pending(self, job_id, level):
         for item in self._items:
-            if item["job_id"] == job_id and item["level"] == level and item["status"] == RecordStatus.PENDING:
+            if item["job_id"] == job_id and item["level"] == level and item["status"] == RecordStatus.PENDING and not item.get("budget_blocked"):
+                return copy.deepcopy(item)
+        return None
+
+    def next_generated(self, job_id, level="unit"):
+        """The next record of level `unit` waiting to be run (S3), in plan order."""
+        for item in self._items:
+            if item["job_id"] == job_id and item["level"] == level and item["status"] == RecordStatus.GENERATED:
                 return copy.deepcopy(item)
         return None
 
     def update(self, record_id, fields):
+        _refuse_ready(fields)
+        self._write(record_id, fields)
+
+    def accept_ready(self, record_id, fields):
+        """Only the acceptance gate calls this."""
+        self.transition(record_id, RecordStatus.READY, Actor.GATE, fields, _gate=True)
+
+    def transition(self, record_id, to_status, actor, fields=None, _gate=False):
+        """Change the status if the table allows it from the record's current status; else raise."""
+        if to_status == RecordStatus.READY and not _gate:
+            raise ReadyNotAllowed("a record becomes ready only through the acceptance gate")
+        for item in self._items:
+            if item["record_id"] == record_id:
+                if not _matches_transition(item, to_status, actor):
+                    raise IllegalTransition(f"{record_id}: {item['status']} → {to_status} by {actor}")
+                item.update(copy.deepcopy(dict(fields or {}, status=to_status)))
+                item["updated_at"] = datetime.utcnow()
+                return
+        raise IllegalTransition(f"{record_id}: no such record")
+
+    def publish(self, record_id, status, actor, fields):
+        aid = fields["attempts"][-1]["attempt_id"]
+        with self._lock:
+            if any(a["attempt_id"] == aid for a in self.get(record_id)["attempts"]):
+                return False
+            self.transition(record_id, status, actor, fields)
+            return True
+
+    def push_attempt(self, record_id, attempt):
+        for item in self._items:
+            if item["record_id"] == record_id:
+                item.setdefault("attempts", []).append(copy.deepcopy(attempt))
+
+    def update_attempt(self, record_id, n, fields):
+        for item in self._items:
+            if item["record_id"] == record_id:
+                for attempt in item.get("attempts") or []:
+                    if attempt.get("n") == n:
+                        attempt.update(copy.deepcopy(fields))
+
+    def next_repairable(self, job_id, level="unit"):
+        for item in self._items:
+            if item["job_id"] == job_id and item["level"] == level and _repairable(item):
+                return copy.deepcopy(item)
+        return None
+
+    def _write(self, record_id, fields):
         for item in self._items:
             if item["record_id"] == record_id:
                 item.update(copy.deepcopy(fields))
                 item["updated_at"] = datetime.utcnow()
+                return
 
     def counts(self, job_id):
         out = empty_counts()
@@ -105,9 +203,57 @@ class MongoRecordRepo:
 
     def next_pending(self, job_id, level):
         return self._clean(self._col().find_one(
-            {"job_id": job_id, "level": level, "status": RecordStatus.PENDING}, sort=[("_id", 1)]))
+            {"job_id": job_id, "level": level, "status": RecordStatus.PENDING, "budget_blocked": {"$ne": True}}, sort=[("_id", 1)]))
+
+    def next_generated(self, job_id, level="unit"):
+        return self._clean(self._col().find_one(
+            {"job_id": job_id, "level": level, "status": RecordStatus.GENERATED}, sort=[("_id", 1)]))
 
     def update(self, record_id, fields):
+        _refuse_ready(fields)
+        self._write(record_id, fields)
+
+    def accept_ready(self, record_id, fields):
+        """Only the acceptance gate calls this."""
+        self.transition(record_id, RecordStatus.READY, Actor.GATE, fields, _gate=True)
+
+    def transition(self, record_id, to_status, actor, fields=None, _gate=False):
+        """Atomic: the filter holds the allowed source statuses (and the attempt limit for repair)."""
+        if to_status == RecordStatus.READY and not _gate:
+            raise ReadyNotAllowed("a record becomes ready only through the acceptance gate")
+        query = {"record_id": record_id, "status": {"$in": sorted(sources_of(to_status, actor))}}
+        if actor == Actor.REPAIR and to_status == RecordStatus.GENERATED:
+            query["$or"] = [{"attempts_used": {"$lt": max_repair_attempts()}},
+                            {"attempts_used": {"$exists": False}}]
+        update = dict(fields or {}, status=to_status, updated_at=datetime.utcnow())
+        result = self._col().update_one(query, {"$set": update})
+        if result.matched_count != 1:
+            raise IllegalTransition(f"{record_id}: not allowed → {to_status} by {actor}")
+
+    def publish(self, record_id, status, actor, fields):
+        aid = fields["attempts"][-1]["attempt_id"]
+        query = {"record_id": record_id, "attempts.attempt_id": {"$ne": aid},
+                 "status": {"$in": sorted(sources_of(status, actor))}}
+        fields = dict(fields, status=status, updated_at=datetime.utcnow())
+        return bool(self._col().update_one(query, {"$set": fields}).matched_count)
+
+    def push_attempt(self, record_id, attempt):
+        self._col().update_one({"record_id": record_id}, {"$push": {"attempts": copy.deepcopy(attempt)}})
+
+    def update_attempt(self, record_id, n, fields):
+        self._col().update_one({"record_id": record_id, "attempts.n": n},
+                               {"$set": {f"attempts.$.{k}": v for k, v in fields.items()}})
+
+    def next_repairable(self, job_id, level="unit"):
+        for doc in self._col().find(
+                {"job_id": job_id, "level": level,
+                 "status": {"$in": [RecordStatus.TEST_FAILED, RecordStatus.GENERATION_FAILED]},
+                 "reason_code": {"$in": list(REPAIRABLE_CAUSES)}}, sort=[("_id", 1)]):
+            if _repairable(doc):
+                return self._clean(doc)
+        return None
+
+    def _write(self, record_id, fields):
         fields = dict(fields)
         fields["updated_at"] = datetime.utcnow()
         self._col().update_one({"record_id": record_id}, {"$set": fields})
@@ -122,9 +268,28 @@ class MongoRecordRepo:
 
 # ── attempts ────────────────────────────────────────────────────────────────
 
+
+
 class InMemoryAttemptRepo:
     def __init__(self):
         self._items = []
+        self._lock = RLock()
+
+    def claim(self, attempt):
+        with self._lock:
+            for item in self._items:
+                if item["attempt_id"] == attempt["attempt_id"]:
+                    return copy.deepcopy(item)
+            self.add(attempt)
+            return copy.deepcopy(attempt)
+
+    def advance(self, attempt_id, expected, fields):
+        with self._lock:
+            item = next(a for a in self._items if a["attempt_id"] == attempt_id)
+            if item.get("attempt_state") != expected:
+                return False
+            item.update(copy.deepcopy(fields))
+            return True
 
     def add(self, attempt):
         self._items.append(copy.deepcopy(attempt))
@@ -159,9 +324,24 @@ class MongoAttemptRepo:
                 raise RuntimeError("MongoDB is not reachable")
             self._collection = db[settings.TEST_ATTEMPTS_COLLECTION]
         if not self._indexed:
+            self._collection.create_index("attempt_id", unique=True)
             self._collection.create_index("request_hash")
             self._indexed = True
         return self._collection
+
+    def claim(self, attempt):
+        from pymongo import ReturnDocument
+        from pymongo.errors import DuplicateKeyError
+        key = {"attempt_id": attempt["attempt_id"]}
+        try:
+            return self._col().find_one_and_update(key, {"$setOnInsert": attempt}, upsert=True,
+                                                  return_document=ReturnDocument.AFTER)
+        except DuplicateKeyError:
+            return self._col().find_one(key)
+
+    def advance(self, attempt_id, expected, fields):
+        return bool(self._col().update_one({"attempt_id": attempt_id, "attempt_state": expected},
+                                          {"$set": fields}).matched_count)
 
     def add(self, attempt):
         self._col().insert_one(copy.deepcopy(attempt))

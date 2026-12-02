@@ -5,6 +5,7 @@ Two implementations of the same small interface:
 - InMemoryJobRepo  — used by tests (the test container has no database)
 """
 import copy
+from threading import RLock
 from datetime import datetime
 
 
@@ -14,6 +15,7 @@ from core_ai.models.testgen import new_job, new_job_id  # noqa: F401  (re-export
 class InMemoryJobRepo:
     def __init__(self):
         self._jobs = {}
+        self._lock = RLock()
 
     def create(self, job):
         self._jobs[job["job_id"]] = copy.deepcopy(job)
@@ -26,8 +28,33 @@ class InMemoryJobRepo:
     def update(self, job_id, fields):
         if job_id not in self._jobs:
             return
-        self._jobs[job_id].update(copy.deepcopy(fields))
+        with self._lock:
+            fields = dict(fields)
+            job = self._jobs[job_id]
+            if (job.get("error") or {}).get("code") == "request_limit_reached":
+                fields.pop("error", None)
+            job.update(copy.deepcopy(fields))
         self._jobs[job_id]["updated_at"] = datetime.utcnow()
+
+
+    def release_rejected(self, job_id, attempt_id):
+        with self._lock:
+            job = self._jobs[job_id]
+            if attempt_id in job.get("llm_reservations", []):
+                job["llm_reservations"].remove(attempt_id)
+                job["llm_requests"] -= 1
+
+    def reserve(self, job_id, attempt_id, limit):
+        with self._lock:
+            job = self._jobs[job_id]
+            ids = job.setdefault("llm_reservations", [])
+            if attempt_id in ids:
+                return True
+            if job.get("llm_requests", 0) >= limit:
+                return False
+            ids.append(attempt_id)
+            job["llm_requests"] = job.get("llm_requests", 0) + 1
+            return True
 
 
 class MongoJobRepo:
@@ -65,7 +92,28 @@ class MongoJobRepo:
     def update(self, job_id, fields):
         fields = dict(fields)
         fields["updated_at"] = datetime.utcnow()
-        self._col().update_one({"job_id": job_id}, {"$set": fields})
+        query = {"job_id": job_id}
+        if "error" in fields and (fields["error"] or {}).get("code") != "request_limit_reached":
+            guarded = {**query, "error.code": {"$ne": "request_limit_reached"}}
+            if self._col().update_one(guarded, {"$set": fields}).matched_count:
+                return
+            fields.pop("error")
+        self._col().update_one(query, {"$set": fields})
+
+    def release_rejected(self, job_id, attempt_id):
+        self._col().update_one({"job_id": job_id, "llm_reservations": attempt_id},
+                               {"$inc": {"llm_requests": -1}, "$pull": {"llm_reservations": attempt_id}})
+
+    def reserve(self, job_id, attempt_id, limit):
+        query = {"job_id": job_id, "llm_reservations": {"$ne": attempt_id},
+                 "$or": [{"llm_requests": {"$lt": limit}}, {"llm_requests": {"$exists": False}}]}
+        if limit > 0 and self._col().update_one(query, {"$inc": {"llm_requests": 1},
+                "$addToSet": {"llm_reservations": attempt_id}}).matched_count:
+            return True
+        job = self.get(job_id)
+        if job is None:
+            raise KeyError(job_id)
+        return attempt_id in job.get("llm_reservations", [])
 
 
 _repo = None

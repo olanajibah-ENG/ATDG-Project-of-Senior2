@@ -11,7 +11,8 @@ def test_path(unit_id, level="unit"):
     """`pkg/game.py::Student.enroll` → `tests/generated/test_pkg_game_Student_enroll__unit.py`"""
     path, _, _ = split_unit_id(unit_id)
     file_stem = module_name(path).replace(".", "_")
-    return f"tests/generated/test_{file_stem}_{test_name_stem(unit_id)}__{level}.py"
+    directory = "tests/generated/edge" if level == "edge" else "tests/generated"
+    return f"{directory}/test_{file_stem}_{test_name_stem(unit_id)}__{level}.py"
 
 
 test_path.__test__ = False      # a helper, not a pytest test
