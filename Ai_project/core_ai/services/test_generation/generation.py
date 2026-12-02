@@ -1,6 +1,6 @@
-"""Generation phase of a job: ONE unit per pass.
+"""Generation phase of a job: ONE planned work item per pass.
 
-A pass picks the next pending `unit` record, builds its context, gets an answer (an earlier one
+A pass picks the next pending record for the active level, builds its context, gets an answer (an earlier one
 when the same context was already answered, otherwise one model request), checks the answer
 without running it, and stores the outcome. Then the task re-enqueues itself.
 
@@ -36,7 +36,7 @@ STOP_MESSAGES = {
 
 
 def create_records(job, record_repo):
-    """One record per (planned unit, requested level), in plan order."""
+    """One record per eligible (planned unit, requested level), in plan order."""
     records = [new_record(job["job_id"], unit, level)
                for unit, level in planner.work_items(job["plan"]["units"], job["levels"])]
     record_repo.create_many(records)
