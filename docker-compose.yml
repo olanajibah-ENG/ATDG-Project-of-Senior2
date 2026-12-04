@@ -340,6 +340,28 @@ services:
     networks:
       - upm_network
 
+  # ── F6 Spec 03: start (service) ──────────────────────────────────────────
+  # F6 Spec 03 — f6_egress_proxy: custom asyncio CONNECT proxy (L3 ACL).
+  # Attached to f6_runner only; NOT on upm_network (FR-014, OQ-6).
+  f6_egress_proxy:
+    build: Ai_project/f6_egress_proxy/
+    container_name: f6_egress_proxy
+    restart: unless-stopped
+    labels:
+      atdg.f6: "1"
+    environment:
+      - F6_PROXY_LISTEN_PORT=${F6_PROXY_LISTEN_PORT:-3128}
+      - F6_PROXY_MAX_CONN=${F6_PROXY_MAX_CONN:-100}
+    networks:
+      - f6_runner
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; s=socket.create_connection(('localhost',3128),timeout=2); s.close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+  # ── F6 Spec 03: end (service) ────────────────────────────────────────────
+
 volumes:
   mysql_data:
   mongodb_data:
@@ -348,3 +370,20 @@ volumes:
 networks:
   upm_network:
     driver: bridge
+
+# ── F6 Spec 03: start ──────────────────────────────────────────────────────
+# F6 Spec 03 — Egress proxy and container/network isolation.
+# All additions below are purely additive; no existing service, network, or
+# volume definition above this block is modified in any way.
+  f6_runner:
+    driver: bridge
+    internal: false
+    labels:
+      atdg.f6: "1"
+
+  f6_control:
+    driver: bridge
+    internal: true
+    labels:
+      atdg.f6: "1"
+# ── F6 Spec 03: end ────────────────────────────────────────────────────────

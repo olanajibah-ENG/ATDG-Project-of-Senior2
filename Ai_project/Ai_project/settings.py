@@ -274,6 +274,20 @@ CELERY_TASK_ROUTES = {'core_ai.testgen.sandbox_pass': {'queue': 'test_sandbox'}}
 
 CELERY_BEAT_SCHEDULER = 'django_celery_beat.schedulers:DatabaseScheduler'
 
+# ── F6: Frontend UI Testing (Spec 01: API Foundation) ───────────────────────
+F6_RATE_LIMIT_RUNS_PER_HOUR = int(os.environ.get('F6_RATE_LIMIT_RUNS_PER_HOUR', '10'))
+F6_REDIS_DB = int(os.environ.get('F6_REDIS_DB', '1'))
+F6_REDIS_PREFIX = os.environ.get('F6_REDIS_PREFIX', 'f6:')
+F6_RUNS_COLLECTION = os.environ.get('F6_RUNS_COLLECTION', 'frontend_runs')
+F6_AUDIT_COLLECTION = os.environ.get('F6_AUDIT_COLLECTION', 'frontend_audit')
+F6_SECRETS_COLLECTION = os.environ.get('F6_SECRETS_COLLECTION', 'frontend_secrets')
+F6_ARTIFACTS_COLLECTION = os.environ.get('F6_ARTIFACTS_COLLECTION', 'frontend_artifacts')
+
+# --- F6 Spec 03: egress proxy ---
+F6_EGRESS_PROXY_URL = os.environ.get('F6_EGRESS_PROXY', '')
+# ----------------------------------------
+
+
 
 LOGGING = {
     'version': 1,
