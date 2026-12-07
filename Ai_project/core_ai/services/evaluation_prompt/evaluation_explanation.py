@@ -4,6 +4,7 @@ from bson import ObjectId
 import logging
 
 from core_ai.mongo_utils import get_mongo_db
+from core_ai.ai_engine.errors import GatewayUnavailable, QuotaExceeded
 from .llm_judge_exp import LLMExplanationJudge
 from .llm_judge_final import LLMExplanationJudgeFinal
 
@@ -125,6 +126,8 @@ class ExplanationEvaluator:
             result = LLMExplanationJudgeFinal.evaluate(explanation.get("content", ""), context)
             logger.info(f"[Evaluation] FINAL LLM Judge SUCCESS - Score: {result.get('overall_score', 'N/A')}")
             return result
+        except (QuotaExceeded, GatewayUnavailable):
+            raise
         except Exception as e:
             logger.error(f"[Evaluation] FINAL LLM Judge FAILED: {e}")
             

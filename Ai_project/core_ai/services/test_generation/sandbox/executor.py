@@ -23,6 +23,7 @@ class RunRequest:
     with_coverage: bool = True
     mode: str = RunMode.FULL
     env_volume: object = None             # S4 preflight environment, mounted read-only when given
+    evidence_version: object = None       # isolated full integration record only
 
 
 RunSpec = RunRequest                      # S3 name, kept for existing callers
@@ -66,6 +67,7 @@ class RunOutput:
     duration_s: float = 0.0
     options: dict = field(default_factory=dict)   # image and limits used, for the run record
     oom_killed: bool = False              # Docker's State.OOMKilled: exit 137 is shared with a KILL timeout
+    call_lines_json: object = None
 
 
 class SandboxExecutor(ABC):

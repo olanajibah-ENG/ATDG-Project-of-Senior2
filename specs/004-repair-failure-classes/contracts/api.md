@@ -77,7 +77,9 @@ Adds `attempts_used` and, when relevant, `reason_code` values `suspected_code_bu
   "explanation": {
     "location": "pkg/calc.py:14 (else branch)",
     "expected": "returns 0 for an empty list (docstring)",
-    "explanation": "the code returns None"
+    "explanation": "the code returns None",
+    "quote": "An empty list has zero items.",
+    "observed": "None"
   },
   "run_result": {
     "tests": [

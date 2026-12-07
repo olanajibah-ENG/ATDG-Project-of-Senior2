@@ -8,8 +8,9 @@ class JobStatus:
     COMPLETED_WITH_ISSUES = "completed_with_issues"
     FAILED = "failed"
     CANCELLED = "cancelled"
+    BLOCKED_QUOTA = "blocked_quota"
 
-    FINAL = (COMPLETED, COMPLETED_WITH_ISSUES, FAILED, CANCELLED)
+    FINAL = (COMPLETED, COMPLETED_WITH_ISSUES, FAILED, CANCELLED, BLOCKED_QUOTA)
 
 
 class JobStage:
@@ -66,6 +67,7 @@ class RecordStatus:
     GENERATION_FAILED = "generation_failed"
     TEST_FAILED = "test_failed"
     ENVIRONMENT_ERROR = "environment_error"
+    CANCELLED = "cancelled"
 
 
 class FailReason:
@@ -79,6 +81,7 @@ class FailReason:
 class StopReason:
     MODEL_UNAVAILABLE = "model_unavailable"
     REQUEST_LIMIT_REACHED = "request_limit_reached"
+    ENVIRONMENT_ERROR = "environment_error"
 
 
 # Record statuses shown in progress.by_status.
@@ -101,10 +104,12 @@ class RunReason:
     OUT_OF_MEMORY = "out_of_memory"        # S4: the run was killed for memory
     INSTALL_FAILED = "install_failed"      # S4: preflight could not install the dependencies
     IMPORT_FAILED = "import_failed"        # S4: installed, but importing it fails (e.g. a system library)
+    INTEGRATION_COVERAGE_MISSING = "integration_coverage_missing"
 
 
 RUN_FAILED_REASONS = (RunReason.ASSERTION, RunReason.COLLECTION_ERROR, RunReason.NO_TESTS,
-                      RunReason.SKIPPED_TEST, RunReason.TIMEOUT, RunReason.FAILS_WITH_OTHERS)
+                      RunReason.SKIPPED_TEST, RunReason.TIMEOUT, RunReason.FAILS_WITH_OTHERS,
+                      RunReason.INTEGRATION_COVERAGE_MISSING)
 RUN_ENV_REASONS = (RunReason.MISSING_DEPENDENCY, RunReason.SANDBOX_UNAVAILABLE, RunReason.NO_RESULT_FILE,
                    RunReason.RUN_TIMEOUT, RunReason.OUT_OF_MEMORY, RunReason.INSTALL_FAILED,
                    RunReason.IMPORT_FAILED)
@@ -118,7 +123,8 @@ class RepairReason:
 
 
 REPAIRABLE_RUN_CAUSES = (RunReason.COLLECTION_ERROR, RunReason.NO_TESTS, RunReason.SKIPPED_TEST,
-                         RunReason.TIMEOUT, RunReason.ASSERTION, RunReason.FAILS_WITH_OTHERS)
+                         RunReason.TIMEOUT, RunReason.ASSERTION, RunReason.FAILS_WITH_OTHERS,
+                         RunReason.INTEGRATION_COVERAGE_MISSING)
 REPAIRABLE_STATIC_CAUSES = (FailReason.SYNTAX_ERROR, FailReason.FORBIDDEN_IMPORT, FailReason.WEAK_TEST)
 REPAIRABLE_CAUSES = REPAIRABLE_RUN_CAUSES + REPAIRABLE_STATIC_CAUSES
 

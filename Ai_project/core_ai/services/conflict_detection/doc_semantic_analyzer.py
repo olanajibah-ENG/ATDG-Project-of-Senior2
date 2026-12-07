@@ -21,7 +21,7 @@ from typing import Dict, List, Optional, Tuple
 
 from pydantic import BaseModel, Field
 
-from core_ai.ai_engine.llm_client import LLMClient
+from core_ai.ai_engine.gateway import LLMGateway
 from .doc_prompt_builder import CodeDocItem, CodeDocRequest
 from .schemas import ChangeType, ConflictItem, DocConsistencyLabel, DocType, SeverityLevel
 
@@ -188,7 +188,8 @@ class DocSemanticAnalyzer:
     def _call(self, req: CodeDocRequest) -> Optional[Dict]:
         for attempt in range(1, self.max_attempts + 1):
             try:
-                raw = LLMClient.call_model(
+                raw = LLMGateway().call_text(
+                    feature="conflict_detection", attempt=attempt,
                     system_prompt=req.system, user_prompt=req.user, temperature=0.0,
                     # إعادة المحاولة لازم تتجاوز الكاش، وإلا بيرجع نفس الرد الفاشل
                     use_cache=(attempt == 1),

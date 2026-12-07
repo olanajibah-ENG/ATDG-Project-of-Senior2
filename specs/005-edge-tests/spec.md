@@ -74,7 +74,7 @@ The developer can inspect an edge record, its attempts, the executed tests and i
 - **FR-004a**: Derive hints only from the stored target body. Include predicate text or a short normalized comparison, membership test, boundary expression or raise target. Keep up to the first 12 relevant hints in source order. A missing body contributes zero hints.
 - **FR-005**: The edge prompt MUST ask for applicable empty, None, zero and negative inputs, threshold neighbors, alternative branch outcomes and documented exceptions. Expected results must respect the available contract.
 - **FR-006**: Unit generation precedes edge generation. Unit, edge and repair share the configured per-job model-request limit (default 30). When the limit prevents another request, ungenerated records stay `pending`. Preserve accepted records and finish with `completed_with_issues / request_limit_reached`.
-- **FR-006a**: Include level and prompt version in request identity. For the same source unit, edge uses `edge-v1` and a request key distinct from unit, including on cache lookup.
+- **FR-006a**: Include level and prompt version in request identity. For the same source unit, edge uses `edge-v3` and a request key distinct from unit, including on cache lookup.
 - **FR-007**: Edge records MUST use the S4 validation, collection, sandbox run, repair, stability and acceptance rules. Accepted edge files use tests/generated/edge/test_*__edge.py.
 - **FR-008**: Job status, record filters, per-record evidence, final coverage and the bundle MUST represent the requested levels consistently.
 - **FR-009**: A zero-work job MUST finish as specified in US1 scenario 3.

@@ -18,7 +18,7 @@ from typing import Dict, List, Optional, Tuple
 
 from pydantic import BaseModel, Field
 
-from core_ai.ai_engine.llm_client import LLMClient
+from core_ai.ai_engine.gateway import LLMGateway
 from .doc_prompt_builder import _guess_language, method_code, method_lines
 from .doc_semantic_analyzer import _confidence, _strip_line_numbers, parse_response, quote_found
 from .prompts.conflict_prompts import BEHAVIOR_ITEM, BEHAVIOR_PROMPT, BEHAVIOR_SYSTEM
@@ -147,8 +147,10 @@ class BehaviorAnalyzer:
     def _call(self, req: BehaviorRequest) -> Optional[Dict]:
         for attempt in range(1, self.max_attempts + 1):
             try:
-                raw = LLMClient.call_model(system_prompt=req.system, user_prompt=req.user, temperature=0.0,
-                                           use_cache=(attempt == 1))
+                raw = LLMGateway().call_text(
+                    req.system, req.user, feature="conflict_detection", attempt=attempt,
+                    temperature=0.0, use_cache=(attempt == 1),
+                )
                 return parse_response(raw)
             except Exception as e:
                 logger.warning(f"BehaviorAnalyzer: attempt {attempt}/{self.max_attempts} failed — {e}")

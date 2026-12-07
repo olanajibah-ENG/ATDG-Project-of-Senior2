@@ -49,6 +49,23 @@ def test_callee_is_listed_by_signature_only():
     assert "self.professors" not in text                        # any other unit's body
 
 
+def test_plain_unit_context_removes_dependency_metadata_and_has_distinct_cache_key(monkeypatch):
+    from django.conf import settings
+    from core_ai.services.test_generation.strategies.unit import UnitStrategy
+
+    unit = _unit("game.py::Student.enroll", ("game.py::Course.add_student",), ("external",))
+    analyses = {"game.py": analysis_for("game.py")}
+    monkeypatch.setattr(settings, "TESTGEN_CONTEXT_MODE", "graph")
+    graph = UnitStrategy()
+    full = graph.build_context(unit, analyses, ADAPTER)
+    monkeypatch.setattr(settings, "TESTGEN_CONTEXT_MODE", "plain")
+    plain = UnitStrategy()
+    reduced = plain.build_context(unit, analyses, ADAPTER)
+    assert full["callees"] and full["externals"]
+    assert reduced == {**full, "callees": [], "externals": []}
+    assert graph.request_hash(reduced) != plain.request_hash(reduced)
+
+
 def test_function_outside_a_class_has_no_class_part():
     ctx = context.build_unit_context(_unit("shop/models.py::format_price", kind="function"),
                                      {"shop/models.py": analysis_for("shop/models.py")}, ADAPTER)

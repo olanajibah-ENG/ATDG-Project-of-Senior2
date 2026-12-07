@@ -6,6 +6,7 @@ AutoTest & DocGen Notification Service
 from django.db import models
 from django.utils import timezone
 
+QUOTA_THRESHOLD = "QUOTA_THRESHOLD"
 
 class Notification(models.Model):
     """
@@ -24,6 +25,7 @@ class Notification(models.Model):
         ('CODE_ANALYZED', 'Code Analyzed'),
         ('CUSTOM', 'Custom Notification'),
         ('REVIEWER_ALERT', 'Reviewer Alert'),
+        (QUOTA_THRESHOLD, 'Quota Threshold'),
     ]
     
     PRIORITY_LEVELS = [
@@ -94,7 +96,8 @@ class Notification(models.Model):
     
     def __str__(self):
         return f"{self.title} - {self.user_email} ({self.status})"
-    
+
+
     def mark_as_read(self):
         """Mark notification as read"""
         if not self.is_read:
@@ -110,3 +113,20 @@ class Notification(models.Model):
             self.sent_at = timezone.now()
             self.status = 'SENT'
             self.save(update_fields=['email_sent', 'sent_at', 'status'])
+
+
+class QuotaAlertReceipt(models.Model):
+    user_id = models.CharField(max_length=20)
+    scope_type = models.CharField(max_length=6)
+    scope_value = models.CharField(max_length=64, blank=True)
+    window_date = models.DateField()
+    threshold = models.PositiveSmallIntegerField()
+    notification = models.ForeignKey(Notification, null=True, on_delete=models.SET_NULL)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("user_id", "scope_type", "scope_value", "window_date", "threshold"),
+                name="unique_quota_alert_receipt",
+            ),
+        ]

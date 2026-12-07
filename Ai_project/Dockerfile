@@ -44,7 +44,7 @@ COPY requirements.txt /app/
 RUN pip install --no-cache-dir -r requirements.txt || \
     (echo "Full requirements failed, installing minimal set..." && \
      pip install --no-cache-dir \
-       Django==4.2.14 djangorestframework pymongo "celery[redis]" \
+       Django==4.2.14 djangorestframework pymongo "celery[redis]" "PyMySQL[rsa]" \
        djangorestframework-simplejwt django-cors-headers==4.9.0 drf-yasg \
        django-celery-results django-celery-beat django-environ \
        gunicorn whitenoise requests python-dotenv \

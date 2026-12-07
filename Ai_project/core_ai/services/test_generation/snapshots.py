@@ -3,6 +3,8 @@ from datetime import datetime
 
 from django.conf import settings
 
+from .publication import insert_outcome
+
 
 def new_snapshot(job, partial):
     report = job["coverage"]
@@ -39,7 +41,7 @@ class MongoSnapshotRepo:
         from pymongo.errors import DuplicateKeyError
 
         try:
-            self.collection.insert_one(dict(snapshot))
+            insert_outcome(self.collection, dict(snapshot), snapshot["snapshot_id"])
         except DuplicateKeyError:
             pass
 
