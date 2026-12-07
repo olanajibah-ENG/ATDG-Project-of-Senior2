@@ -38,6 +38,7 @@ services:
       - DB_USER=${MYSQL_USER:-admin3}
       - DB_PASSWORD=${MYSQL_PASSWORD:-admin3}
       - DB_PORT=3306
+      - QUOTA_POLICY_REDIS_URL=${QUOTA_POLICY_REDIS_URL:-redis://shared_redis:6379/3}
       - SECRET_KEY=${UPM_DJANGO_SECRET_KEY}
       - DEBUG=${DJANGO_DEBUG}
       - ALLOWED_HOSTS=localhost,127.0.0.1,0.0.0.0,web,upm_backend,upm_api_gateway,nginx,upm_django_app
@@ -107,6 +108,10 @@ services:
       - CELERY_RESULT_BACKEND=redis://ai_redis:6379/0
       # 👈 ✅ أضفنا REDIS_HOST عشان settings.py ياخذه لو احتاج
       - REDIS_HOST=ai_redis
+      - QUOTA_POLICY_REDIS_URL=${QUOTA_POLICY_REDIS_URL:-redis://shared_redis:6379/3}
+      - QUOTA_POLICY_DB_HOST=${QUOTA_POLICY_DB_HOST:-db}
+      - QUOTA_POLICY_DB_PORT=${QUOTA_POLICY_DB_PORT:-3306}
+      - QUOTA_POLICY_DB_NAME=${QUOTA_POLICY_DB_NAME:-${MYSQL_DATABASE:-upm_mysql_db}}
     depends_on:
       mongodb:
         condition: service_healthy
@@ -156,7 +161,12 @@ services:
       - DEBUG=${AI_DJANGO_DEBUG}
       - ALLOWED_HOSTS=localhost,127.0.0.1,0.0.0.0
       - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
+      - NOTIFICATION_SERVICE_URL=http://notification-service:8000
       - REDIS_HOST=ai_redis
+      - QUOTA_POLICY_REDIS_URL=${QUOTA_POLICY_REDIS_URL:-redis://shared_redis:6379/3}
+      - QUOTA_POLICY_DB_HOST=${QUOTA_POLICY_DB_HOST:-db}
+      - QUOTA_POLICY_DB_PORT=${QUOTA_POLICY_DB_PORT:-3306}
+      - QUOTA_POLICY_DB_NAME=${QUOTA_POLICY_DB_NAME:-${MYSQL_DATABASE:-upm_mysql_db}}
       # 👈 ✅ نفس القيم الصريحة اللي في ai_web
       - CELERY_BROKER_URL=redis://ai_redis:6379/0
       - CELERY_RESULT_BACKEND=redis://ai_redis:6379/0
@@ -232,6 +242,7 @@ services:
       - CELERY_BROKER_URL=redis://notification_redis:6379/0
       - CELERY_RESULT_BACKEND=redis://notification_redis:6379/0
       - SECRET_KEY=${NOTIFICATION_DJANGO_SECRET_KEY:-dev-notification-secret-key}
+      - UPM_JWT_SIGNING_KEY=${UPM_DJANGO_SECRET_KEY}
       - DEBUG=${NOTIFICATION_DJANGO_DEBUG:-True}
       - NOTIFICATION_DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1,0.0.0.0,notification_django,notification_service,web,upm_backend,upm_api_gateway,nginx,upm_django_app,ai_django_app,notification_redis
       - ALLOWED_HOSTS=localhost,127.0.0.1,0.0.0.0,notification_django,notification_service,web,upm_backend,upm_api_gateway,nginx,upm_django_app,ai_django_app,notification_redis
@@ -246,7 +257,9 @@ services:
       notification_redis:
         condition: service_started
     networks:
-      - upm_network
+      upm_network:
+        aliases:
+          - notification-service
     healthcheck:
       test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/')" ]
       interval: 30s

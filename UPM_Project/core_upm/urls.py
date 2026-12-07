@@ -24,8 +24,11 @@ from core_upm.views.folder_upload_proxy import FolderUploadProxyView
 from core_upm.views.project_tree_proxy import ProjectTreeProxyView, FileContentProxyView, ProjectVersionsProxyView
 from core_upm.views.upload_complete_view import InternalUploadCompleteView
 from core_upm.views.task_status_view import TaskStatusView
+from core_upm.views.quota_views import QuotaPolicyDetailView, QuotaPolicyListView
 
 urlpatterns = [
+    path('quota/policies/', QuotaPolicyListView.as_view(), name='quota-policy-list'),
+    path('quota/policies/<int:policy_id>/', QuotaPolicyDetailView.as_view(), name='quota-policy-detail'),
 
     # ── Auth ──────────────────────────────────────────────────────────────────
     path('signup/', UserRegistrationAPIView.as_view(), name='register'),

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import {
   Users, FolderOpen, Activity, Settings, LogOut,
   Shield, BarChart3, UserCheck, Plus,
-  AlertCircle, CheckCircle, Moon, Sun, Menu, X, Lock
+  AlertCircle, CheckCircle, Moon, Sun, Menu, X, Lock, Gauge
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import extendedApiService from '../services/extendedApi.service';
@@ -10,6 +10,7 @@ import type { AdminUser, CreateReviewerRequest, OnlineUser } from '../services/e
 import apiService from '../services/api.service';
 import apiClient from '../services/apiClient';
 import { useToast } from './Toast/Toast';
+import AdminQuotaPolicies from './AdminQuotaPolicies';
 import './AdminDashboard.css';
 import '../Dashboard-Modern.css';
 
@@ -53,7 +54,7 @@ const AdminDashboard: React.FC = () => {
   const [adminUsers, setAdminUsers] = useState<AdminUser[]>([]);
   const [onlineUsers, setOnlineUsers] = useState<OnlineUser[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'overview' | 'users' | 'online' | 'projects'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'users' | 'online' | 'projects' | 'quota'>('overview');
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [allProjects, setAllProjects] = useState<any[]>([]);
   const [projectsLoading, setProjectsLoading] = useState(false);
@@ -285,6 +286,9 @@ const AdminDashboard: React.FC = () => {
             <FolderOpen size={18} /><span>Project Management</span>
             {allProjects.length > 0 && <span className="ad-nav-badge">{allProjects.length}</span>}
           </button>
+          <button onClick={() => setActiveTab('quota')} className={`ad-nav-item${activeTab === 'quota' ? ' active' : ''}`}>
+            <Gauge size={18} /><span>Quota Policies</span>
+          </button>
         </nav>
 
         <div className="ad-sidebar-footer">
@@ -308,6 +312,7 @@ const AdminDashboard: React.FC = () => {
 
       {/* ── Main Content ─────────────────────────────────────────────── */}
       <main className={`ad-main${isSidebarOpen ? '' : ' sidebar-closed'}`}>
+        {activeTab === 'quota' && <AdminQuotaPolicies />}
 
         {/* Overview tab */}
         {activeTab === 'overview' && (

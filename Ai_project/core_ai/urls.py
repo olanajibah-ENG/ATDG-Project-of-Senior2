@@ -29,6 +29,7 @@ from core_ai.views.evaluation_views import (
 from core_ai.views.folder_upload import FolderUploadView
 from core_ai.views.dependency_graph_view import dependency_graph_view
 from core_ai.views.context_view import cross_file_context_view
+from core_ai.views.quota_views import QuotaMeView
 from core_ai.views.project_analysis_view import AnalyzeProjectView, ProjectClassDiagramView
 from core_ai.views.project_tree_view import ProjectVersionsView, ProjectTreeView, FileContentView
 from core_ai.views.file_version_view import FileVersionsView, FileDocsView
@@ -50,6 +51,9 @@ from core_ai.views.testgen_views import (
     JobRecordDetailView,
     JobCoverageView,
     JobBundleView,
+    JobSubsetRunsView,
+    JobSubsetRunDetailView,
+    JobCancelView,
 )
 print("CORE_AI URLS.PY LOADED!")
 
@@ -60,6 +64,7 @@ router.register(r'analysis-results', AnalysisResultViewSet, basename='analysis-r
 router.register(r'ai-explanations',  AIExplanationViewSet,  basename='ai_explanations')
 
 urlpatterns = [
+    path('quota/me/', QuotaMeView.as_view(), name='quota-me'),
     # ── Analysis ────────────────────────────────────────────────────────────
     path('analyze/',                  start_analysis,  name='start-analysis'),
     path('task-status/<str:task_id>/', get_task_status, name='task-status'),
@@ -117,4 +122,7 @@ urlpatterns = [
     path('tests/jobs/<str:job_id>/records/<str:record_id>/',    JobRecordDetailView.as_view(), name='test-job-record-detail'),
     path('tests/jobs/<str:job_id>/coverage/',                   JobCoverageView.as_view(),     name='test-job-coverage'),
     path('tests/jobs/<str:job_id>/bundle/',                     JobBundleView.as_view(),       name='test-job-bundle'),
+    path('tests/jobs/<str:job_id>/runs/',                        JobSubsetRunsView.as_view(),   name='test-job-subset-runs'),
+    path('tests/jobs/<str:job_id>/runs/<str:run_id>/',            JobSubsetRunDetailView.as_view(), name='test-job-subset-run-detail'),
+    path('tests/jobs/<str:job_id>/cancel/',                      JobCancelView.as_view(),        name='test-job-cancel'),
 ]

@@ -161,18 +161,26 @@ def validate(answer, *, unit_id, allowed_roots, level="unit", context=None):
     unsafe = find_unsafe(tree)
     if unsafe:
         return _fail(FailReason.UNSAFE_CODE, unsafe)
+    if level == "integration":
+        from .integration_mocks import invalid_patch
+
+        invalid = invalid_patch(tree, context)
+        if invalid:
+            return _fail(FailReason.WEAK_TEST, invalid)
 
     _, class_name, unit_name = split_unit_id(unit_id)
     functions = _test_functions(tree)
     if not functions:
         return _fail(FailReason.WEAK_TEST, "no test function")
+    if level == "integration" and len(functions) > 3:
+        return _fail(FailReason.WEAK_TEST, "integration permits at most three test functions")
     for func in functions:
         if not _has_check(func):
             return _fail(FailReason.WEAK_TEST, f"{func.name} has no assert")
         if not _calls_unit(func, tree, class_name, unit_name):
             return _fail(FailReason.WEAK_TEST, f"{func.name} never calls {unit_name}")
 
-    extra = documented_test(context) if context else ""
+    extra = documented_test(context) if context and level != "integration" else ""
     if extra:
         example = ast.parse(extra).body[0]
         statements = [ast.dump(node) for node in example.body]
@@ -182,7 +190,13 @@ def validate(answer, *, unit_id, allowed_roots, level="unit", context=None):
             code = code.rstrip() + "\n\n\n" + extra
             return validate(code, unit_id=unit_id, allowed_roots=allowed_roots, level=level)
 
-    renamed = _rename(code, functions, test_name_stem(unit_id), level)
+    stem = test_name_stem(unit_id)
+    if level == "integration":
+        group_id = (context or {}).get("group_id")
+        if not group_id:
+            return _fail(FailReason.WEAK_TEST, "missing integration group identity")
+        stem = f"{stem}_{group_id}"
+    renamed = _rename(code, functions, stem, level)
     try:
         ast.parse(renamed)
     except SyntaxError as exc:  # renaming must never break the file

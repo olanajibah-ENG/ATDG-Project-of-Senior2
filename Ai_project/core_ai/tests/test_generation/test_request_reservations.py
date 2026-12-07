@@ -3,8 +3,9 @@ from datetime import datetime, timedelta
 from threading import Event
 
 import pytest
+from django.conf import settings
 
-from core_ai.services.test_generation import generation
+from core_ai.services.test_generation import generation, repair
 from core_ai.services.test_generation.llm_facade import DispatchPending, LLMFacade, ModelUnavailable, RequestLimit, logical_attempt_id
 from core_ai.services.test_generation.run_stage import finish
 from core_ai.services.test_generation.runner import run_pass
@@ -91,7 +92,31 @@ def test_mixed_terminal_counts(repo, reader, records, make_project, failed, expe
     result = repo.get(job)
     assert result["status"] == expected
     assert (result["progress"]["done"], result["progress"]["total"],
-            result["progress"]["by_status"]["pending"]) == (21,35,14)
+            result["progress"]["by_status"]["pending"]) == (21,24,3)
+
+
+def test_mixed_job_at_request_limit_dispatches_neither_generation_nor_repair(
+    repo, reader, records, attempts, make_project, monkeypatch,
+):
+    monkeypatch.setattr(settings, "TESTGEN_MAX_REQUESTS_PER_JOB", 1)
+    make_project({"game.py": "game.py"})
+    job = start(repo, reader)
+    run_pass(job, repo, reader, None, NOW, then_generate=True, record_repo=records)
+    assert repo.reserve(job, "already-charged", 1)
+    failed = next(record for record in records._items if record["level"] == "unit")
+    failed.update(status="test_failed", reason_code="assertion")
+    model = FakeModel()
+    llm = LLMFacade(model, attempts)
+
+    for _ in range(25):
+        if generation.run_generation_pass(job, repo, records, attempts, reader, llm, NOW, max_requests=1).done:
+            break
+    assert len(records.list(job, level="integration", status="pending")) == 3
+    assert any(record.get("budget_blocked") for record in records.list(job, status="pending"))
+    repair.run_repair_pass(job, jobs=repo, records=records, attempts=attempts, reader=reader, llm=llm)
+    assert records.get(failed["record_id"])["reason_code"] == "repair_budget_exhausted"
+    assert repo.get(job)["error"]["code"] == "request_limit_reached"
+    assert repo.get(job)["llm_requests"] == 1 and model.calls == []
 
 
 def test_resume_after_reservation_and_exact_budget(repo, attempts):

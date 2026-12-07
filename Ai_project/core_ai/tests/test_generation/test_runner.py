@@ -44,10 +44,10 @@ def test_one_pass_plans_an_analysed_project(repo, reader, make_project):
     job = repo.get(job_id)
     assert result.done is True and requests == []
     assert (job["status"], job["stage"]) == ("completed", "planned")
-    assert len(job["plan"]["units"]) == 14 and job["plan"]["skipped"] == []
-    assert job["plan"]["work_items_count"] == 35
-    assert job["progress"] == {"total": 35, "done": 0, "by_status": {
-        "pending": 35, "generated": 0, "ready": 0, "skipped": 0,
+    assert len(job["plan"]["units"]) == 14 and len(job["plan"]["skipped"]) == 5
+    assert job["plan"]["work_items_count"] == 24
+    assert job["progress"] == {"total": 24, "done": 0, "by_status": {
+        "pending": 24, "generated": 0, "ready": 0, "skipped": 5,
         "generation_failed": 0, "test_failed": 0, "environment_error": 0}}
     assert job["error"] is None
 
@@ -60,10 +60,10 @@ def test_non_python_file_is_skipped_and_the_rest_is_planned(repo, reader, make_p
     job = repo.get(job_id)
     assert job["status"] == "completed"
     assert len(job["plan"]["units"]) == 14
-    assert job["plan"]["skipped"] == [{"path": "app.js", "reason": "unsupported_language"}]
+    assert {"path": "app.js", "reason": "unsupported_language"} in job["plan"]["skipped"]
     assert (_file(job, "app.js")["status"], _file(job, "app.js")["reason"]) == ("skipped", "unsupported_language")
     assert _file(job, "game.py")["status"] == "pending"
-    assert job["progress"]["by_status"]["skipped"] == 1
+    assert job["progress"]["by_status"]["skipped"] == 6
 
 
 def test_paths_restrict_the_plan(repo, reader, make_project):

@@ -51,7 +51,7 @@ def test_edge_plan_skip_precedence():
     assert "demo.py::plain" in [u["id"] for u in mixed["units"]]
 
 
-@pytest.mark.parametrize("level,count,done", [("edge", 7, False), ("integration", 14, True)])
+@pytest.mark.parametrize("level,count,done", [("edge", 7, False), ("integration", 3, False)])
 def test_single_level_planning(level, count, done, repo, reader, records, make_project):
     make_project({"game.py": "game.py"})
     job_id = start(repo, reader, levels=[level])

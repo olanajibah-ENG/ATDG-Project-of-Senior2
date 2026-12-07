@@ -15,6 +15,7 @@ from core_ai.services.test_generation.statuses import (
 
 
 from core_ai.models.testgen import new_attempt, new_record  # noqa: F401  (re-exported)
+from .publication import guard_for, insert_outcome, update_outcome
 
 
 def empty_counts():
@@ -68,7 +69,14 @@ class InMemoryRecordRepo:
         self._items = []          # insertion order is the plan's order
 
     def create_many(self, records):
-        self._items.extend(copy.deepcopy(r) for r in records)
+        with self._lock:
+            existing = {item["record_id"] for item in self._items if item.get("group_id")}
+            for record in records:
+                if record.get("group_id"):
+                    if record["record_id"] in existing:
+                        continue
+                    existing.add(record["record_id"])
+                self._items.append(copy.deepcopy(record))
 
     def get(self, record_id):
         for item in self._items:
@@ -157,6 +165,17 @@ class InMemoryRecordRepo:
                 out[item["status"]] = out.get(item["status"], 0) + 1
         return out
 
+    def cancel_unfinished(self, job_id):
+        with self._lock:
+            for record in self._items:
+                if record["job_id"] != job_id:
+                    continue
+                if record["status"] in (RecordStatus.PENDING, RecordStatus.GENERATED) or _repairable(record):
+                    record.update(status=RecordStatus.CANCELLED, reason_code="job_cancelled", reason_detail=None,
+                                  evidence=None, coverage_contribution=None, updated_at=datetime.utcnow())
+                    if record.get("group_id"):
+                        record["covered_unit_ids"] = []
+
 
 class MongoRecordRepo:
     def __init__(self, collection=None):
@@ -185,8 +204,19 @@ class MongoRecordRepo:
         return doc
 
     def create_many(self, records):
-        if records:
-            self._col().insert_many([copy.deepcopy(r) for r in records])
+        collection = self._col()
+        if guard_for(collection):
+            for record in records:
+                insert_outcome(collection, copy.deepcopy(record), record["record_id"])
+            return
+        ordinary = [copy.deepcopy(record) for record in records if not record.get("group_id")]
+        if ordinary:
+            collection.insert_many(ordinary)
+        for record in records:
+            if record.get("group_id"):
+                collection.update_one(
+                    {"_id": record["record_id"]}, {"$setOnInsert": copy.deepcopy(record)}, upsert=True,
+                )
 
     def get(self, record_id):
         return self._clean(self._col().find_one({"record_id": record_id}))
@@ -226,8 +256,7 @@ class MongoRecordRepo:
             query["$or"] = [{"attempts_used": {"$lt": max_repair_attempts()}},
                             {"attempts_used": {"$exists": False}}]
         update = dict(fields or {}, status=to_status, updated_at=datetime.utcnow())
-        result = self._col().update_one(query, {"$set": update})
-        if result.matched_count != 1:
+        if not update_outcome(self._col(), query, {"$set": update}):
             raise IllegalTransition(f"{record_id}: not allowed → {to_status} by {actor}")
 
     def publish(self, record_id, status, actor, fields):
@@ -235,14 +264,14 @@ class MongoRecordRepo:
         query = {"record_id": record_id, "attempts.attempt_id": {"$ne": aid},
                  "status": {"$in": sorted(sources_of(status, actor))}}
         fields = dict(fields, status=status, updated_at=datetime.utcnow())
-        return bool(self._col().update_one(query, {"$set": fields}).matched_count)
+        return update_outcome(self._col(), query, {"$set": fields})
 
     def push_attempt(self, record_id, attempt):
-        self._col().update_one({"record_id": record_id}, {"$push": {"attempts": copy.deepcopy(attempt)}})
+        update_outcome(self._col(), {"record_id": record_id}, {"$push": {"attempts": copy.deepcopy(attempt)}})
 
     def update_attempt(self, record_id, n, fields):
-        self._col().update_one({"record_id": record_id, "attempts.n": n},
-                               {"$set": {f"attempts.$.{k}": v for k, v in fields.items()}})
+        update_outcome(self._col(), {"record_id": record_id, "attempts.n": n},
+                       {"$set": {f"attempts.$.{k}": v for k, v in fields.items()}})
 
     def next_repairable(self, job_id, level="unit"):
         for doc in self._col().find(
@@ -256,7 +285,7 @@ class MongoRecordRepo:
     def _write(self, record_id, fields):
         fields = dict(fields)
         fields["updated_at"] = datetime.utcnow()
-        self._col().update_one({"record_id": record_id}, {"$set": fields})
+        update_outcome(self._col(), {"record_id": record_id}, {"$set": fields})
 
     def counts(self, job_id):
         out = empty_counts()
@@ -264,6 +293,20 @@ class MongoRecordRepo:
         for row in self._col().aggregate(pipeline):
             out[row["_id"]] = row["n"]
         return out
+
+    def cancel_unfinished(self, job_id):
+        collection = self._col()
+        unfinished = {"job_id": job_id, "$or": [
+            {"status": {"$in": [RecordStatus.PENDING, RecordStatus.GENERATED]}},
+            {"status": {"$in": [RecordStatus.TEST_FAILED, RecordStatus.GENERATION_FAILED]},
+             "reason_code": {"$in": list(REPAIRABLE_CAUSES)}, "repair_closed": {"$ne": True},
+             "$or": [{"attempts_used": {"$lt": max_repair_attempts()}}, {"attempts_used": None}]},
+        ]}
+        fields = {"status": RecordStatus.CANCELLED, "reason_code": "job_cancelled", "reason_detail": None,
+                  "evidence": None, "coverage_contribution": None, "updated_at": datetime.utcnow()}
+        collection.update_many({**unfinished, "group_id": {"$exists": True}},
+                               {"$set": {**fields, "covered_unit_ids": []}})
+        collection.update_many({**unfinished, "group_id": {"$exists": False}}, {"$set": fields})
 
 
 # ── attempts ────────────────────────────────────────────────────────────────
@@ -283,10 +326,12 @@ class InMemoryAttemptRepo:
             self.add(attempt)
             return copy.deepcopy(attempt)
 
-    def advance(self, attempt_id, expected, fields):
+    def advance(self, attempt_id, expected, fields, *, expected_fields=None):
         with self._lock:
             item = next(a for a in self._items if a["attempt_id"] == attempt_id)
-            if item.get("attempt_state") != expected:
+            if item.get("attempt_state") != expected or any(
+                item.get(key) != value for key, value in (expected_fields or {}).items()
+            ):
                 return False
             item.update(copy.deepcopy(fields))
             return True
@@ -333,18 +378,25 @@ class MongoAttemptRepo:
         from pymongo import ReturnDocument
         from pymongo.errors import DuplicateKeyError
         key = {"attempt_id": attempt["attempt_id"]}
+        collection = self._col()
+        if guard_for(collection):
+            existing = collection.find_one(key)
+            if existing is None:
+                insert_outcome(collection, dict(attempt), attempt["attempt_id"])
+                existing = collection.find_one(key)
+            return existing
         try:
             return self._col().find_one_and_update(key, {"$setOnInsert": attempt}, upsert=True,
                                                   return_document=ReturnDocument.AFTER)
         except DuplicateKeyError:
             return self._col().find_one(key)
 
-    def advance(self, attempt_id, expected, fields):
-        return bool(self._col().update_one({"attempt_id": attempt_id, "attempt_state": expected},
-                                          {"$set": fields}).matched_count)
+    def advance(self, attempt_id, expected, fields, *, expected_fields=None):
+        query = {"attempt_id": attempt_id, "attempt_state": expected, **(expected_fields or {})}
+        return update_outcome(self._col(), query, {"$set": fields})
 
     def add(self, attempt):
-        self._col().insert_one(copy.deepcopy(attempt))
+        insert_outcome(self._col(), copy.deepcopy(attempt), attempt["attempt_id"])
 
     def find_reusable(self, request_hash):
         doc = self._col().find_one(
@@ -360,7 +412,7 @@ class MongoAttemptRepo:
         return docs
 
     def set_validation(self, attempt_id, validation):
-        self._col().update_one({"attempt_id": attempt_id}, {"$set": {"validation": validation}})
+        update_outcome(self._col(), {"attempt_id": attempt_id}, {"$set": {"validation": validation}})
 
 
 _record_repo = None

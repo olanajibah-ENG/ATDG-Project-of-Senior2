@@ -31,7 +31,9 @@ def fake_llm(monkeypatch, *responses):
         if isinstance(r, Exception):
             raise r
         return r if isinstance(r, str) else json.dumps(r)
-    monkeypatch.setattr(dsa.LLMClient, "call_model", staticmethod(call_model))
+    from core_ai.ai_engine.llm_client import LLMClient
+
+    monkeypatch.setattr(LLMClient, "call_model", staticmethod(call_model))
     return calls
 
 

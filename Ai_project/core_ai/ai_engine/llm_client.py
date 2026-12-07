@@ -15,14 +15,26 @@ from __future__ import annotations
 import hashlib
 import logging
 import time
+from contextvars import ContextVar
 
 import requests
 from django.conf import settings
 from django.core.cache import cache
 
+from .errors import AdmissionUnavailable, GatewayUnavailable, QuotaExceeded
+
 logger = logging.getLogger(__name__)
 
 API_URL = "https://openrouter.ai/api/v1/chat/completions"
+
+provider_attempt_observer = ContextVar("provider_attempt_observer", default=None)
+provider_attempt_admission = ContextVar("provider_attempt_admission", default=None)
+
+
+def _report_attempt(model, started, status, usage=None):
+    observer = provider_attempt_observer.get()
+    if observer is not None:
+        observer(model, int((time.monotonic() - started) * 1000), status, usage)
 
 
 class LLMUnavailable(Exception):
@@ -30,6 +42,7 @@ class LLMUnavailable(Exception):
 
 
 class LLMClient:
+    TEXT_MAX_TOKENS = 4000
     CACHE_TTL = 3600 * 48          # cache identical responses for 48 h
     ROUNDS = 2                     # how many times to sweep over all models
     ROUND_PAUSE = 20               # seconds to wait between sweeps
@@ -154,7 +167,7 @@ class LLMClient:
 
         content, _model, _usage = LLMClient._sweep(
             system_prompt, user_prompt,
-            force_request=force_request, model=model, temperature=temperature, max_tokens=4000,
+            force_request=force_request, model=model, temperature=temperature, max_tokens=LLMClient.TEXT_MAX_TOKENS,
         )
         if use_cache:
             LLMClient._set_cached(cache_key, content)
@@ -170,6 +183,7 @@ class LLMClient:
         max_tokens: int = 4000,
         force_request: bool = False,
         strict_model: bool = False,
+        messages: list | None = None,
     ) -> dict:
         """Like call_model, but also says which model answered and what it cost.
 
@@ -179,7 +193,7 @@ class LLMClient:
         content, used_model, usage = LLMClient._sweep(
             system_prompt, user_prompt,
             force_request=force_request, model=model, temperature=temperature, max_tokens=max_tokens,
-            strict_model=strict_model,
+            strict_model=strict_model, **({"messages": messages} if messages is not None else {}),
         )
         return {
             "text": content,
@@ -198,6 +212,7 @@ class LLMClient:
         temperature: float = 0.7,
         max_tokens: int = 4000,
         strict_model: bool = False,
+        messages: list | None = None,
     ) -> tuple:
         """One request, swept over the model list. → (text, model, usage dict)."""
         api_key = getattr(settings, "OPENROUTER_API_KEY", None)
@@ -210,15 +225,17 @@ class LLMClient:
             "X-Title": "Software Documentation Agent",
             "HTTP-Referer": "http://localhost:8000",
         }
-        messages = [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_prompt},
-        ]
+        if messages is None:
+            messages = [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ]
 
         if strict_model and not model:
             raise ValueError("A model is required when fallback is disabled")
         candidates = [model] if strict_model else LLMClient._ordered_models(model)
         last_error = "no model tried"
+        dispatched = False
 
         for round_no in range(LLMClient.ROUNDS):
             tried_any = False
@@ -236,13 +253,34 @@ class LLMClient:
                 }
                 logger.info(f"[LLM] round={round_no + 1} model={current_model}")
 
+                reserve_attempt = provider_attempt_admission.get()
+                if reserve_attempt is not None:
+                    try:
+                        reserve_attempt(current_model)
+                    except QuotaExceeded as exc:
+                        if dispatched:
+                            raise LLMUnavailable(last_error) from exc
+                        raise
+                    except GatewayUnavailable as exc:
+                        if not dispatched:
+                            raise AdmissionUnavailable(str(exc)) from exc
+                        raise
+                started = time.monotonic()
+                dispatched = True
                 try:
                     resp = requests.post(API_URL, headers=headers, json=payload, timeout=120)
                 except requests.exceptions.RequestException as exc:
+                    _report_attempt(current_model, started, "provider_error")
                     last_error = f"Network error on {current_model}: {exc}"
                     logger.error(f"[LLM] {last_error}")
                     time.sleep(2)
                     continue
+                except Exception:
+                    _report_attempt(current_model, started, "provider_error")
+                    raise
+
+                if resp.status_code != 200:
+                    _report_attempt(current_model, started, "provider_error")
 
                 if resp.status_code == 429:
                     wait = LLMClient._retry_after(resp)
@@ -280,15 +318,21 @@ class LLMClient:
                     data = resp.json()
                     content = (data.get("choices") or [{}])[0].get("message", {}).get("content")
                     usage = data.get("usage") or {}
+                    has_text = bool(content and content.strip())
                 except ValueError:
-                    content, usage = None, {}
+                    content, usage, has_text = None, {}, False
+                except (AttributeError, IndexError, TypeError):
+                    _report_attempt(current_model, started, "provider_error")
+                    raise
 
-                if not content or not content.strip():
+                if not has_text:
+                    _report_attempt(current_model, started, "provider_error", usage)
                     last_error = f"Empty answer from {current_model}"
                     logger.warning(f"[LLM] {last_error}")
                     continue
 
                 logger.info(f"[LLM] Success with {current_model}")
+                _report_attempt(current_model, started, "ok", usage)
                 return content, current_model, usage if isinstance(usage, dict) else {}
 
             # finished a sweep over all models
@@ -324,9 +368,12 @@ class LLMClient:
     @staticmethod
     def test_model_connection() -> dict:
         try:
-            result = LLMClient.call_model(
+            from .gateway import LLMGateway
+
+            result = LLMGateway().call_text(
                 "You are a helpful assistant.",
                 "Respond with 'OK' only.",
+                feature="model_connection_check",
                 use_cache=False,
                 force_request=True,
                 temperature=0.0,

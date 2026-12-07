@@ -5,7 +5,8 @@ from pathlib import Path
 from typing import Dict, Any
 import logging
 
-from core_ai.ai_engine.llm_client import LLMClient
+from core_ai.ai_engine.gateway import LLMGateway
+from core_ai.ai_engine.errors import GatewayUnavailable, QuotaExceeded
 
 logger = logging.getLogger(__name__)
 
@@ -54,7 +55,8 @@ class LLMExplanationJudge:
 
         result = None
         try:
-            result = LLMClient.call_model(
+            result = LLMGateway().call_text(
+                feature="explanation_evaluation",
                 system_prompt="You are a strict, fair, and highly accurate technical documentation evaluator. Return only valid JSON.",
                 user_prompt=user_prompt,
                 model=LLMExplanationJudge.JUDGE_MODEL,
@@ -73,6 +75,8 @@ class LLMExplanationJudge:
             else:
                 logger.error(f"[LLM Judge] No valid JSON found in response: {result}")
 
+        except (QuotaExceeded, GatewayUnavailable):
+            raise
         except json.JSONDecodeError as e:
             logger.error(f"[LLM Judge] JSON decode error: {e}")
             if result:

@@ -187,6 +187,8 @@ REST_FRAMEWORK = {
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 20,
 }
+UPM_JWT_SIGNING_KEY = os.getenv("UPM_JWT_SIGNING_KEY", "")
+QUOTA_NOTIFICATION_TOKEN = os.getenv("QUOTA_NOTIFICATION_TOKEN", "")
 
 # CORS settings
 CORS_ALLOWED_ORIGINS = os.getenv('CORS_ALLOWED_ORIGINS', 'http://localhost:3000,http://127.0.0.1:3000,http://localhost:8080').split(',')

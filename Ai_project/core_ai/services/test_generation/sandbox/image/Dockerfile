@@ -9,6 +9,7 @@ RUN pip install --no-cache-dir pytest==8.3.3 pytest-cov==5.0.0 pytest-timeout==2
     && mkdir -p /deps /manifests && chown 10001:10001 /out /deps /workspace/deps
 
 WORKDIR /workspace
+COPY testgen_call_coverage.py /usr/local/lib/python3.10/site-packages/
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONPATH=/workspace/src
 USER 10001:10001

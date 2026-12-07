@@ -44,10 +44,10 @@ def test_planning_hands_over_to_generation(repo, reader, records, make_project):
     job = repo.get(job_id)
     assert result.done is False
     assert (job["status"], job["stage"]) == ("running", "preflight")
-    assert len(records.list(job_id)) == 35
+    assert len(records.list(job_id)) == 24
     assert len(records.list(job_id, level="unit")) == 14
     assert {r["status"] for r in records.list(job_id)} == {"pending"}
-    assert job["progress"]["total"] == 35 and job["progress"]["done"] == 0
+    assert job["progress"]["total"] == 24 and job["progress"]["done"] == 0
     assert job["llm_requests"] == 0
 
 
@@ -56,7 +56,7 @@ def test_records_are_created_once(repo, reader, records, make_project):
     job_id = start(repo, reader)
     for _ in range(2):
         run_pass(job_id, repo, reader, lambda f: None, NOW, then_generate=True, record_repo=records)
-    assert len(records.list(job_id)) == 35
+    assert len(records.list(job_id)) == 24
 
 
 def test_one_unit_per_pass_until_all_are_generated(repo, reader, records, attempts, make_project):
@@ -83,17 +83,18 @@ def test_one_unit_per_pass_until_all_are_generated(repo, reader, records, attemp
     assert "def test_Student_enroll__unit_2():" in enroll["test_code"]
 
 
-def test_other_levels_stay_pending_and_nothing_is_ever_ready(repo, reader, records, attempts, make_project):
+def test_edge_stays_pending_and_no_integration_placeholders_are_created(repo, reader, records, attempts, make_project):
     make_project({"game.py": "game.py"})
     job_id = start(repo, reader)
     run_to_end(job_id, repo, reader, records, attempts, FakeModel())
 
     assert {r["status"] for r in records.list(job_id, level="edge")} == {"pending"}
-    assert {r["status"] for r in records.list(job_id, level="integration")} == {"pending"}
+    assert len(records.list(job_id, level="integration")) == 3
+    assert all(record["group_id"] for record in records.list(job_id, level="integration"))
     assert records.list(job_id, status="ready") == []
     progress = repo.get(job_id)["progress"]
-    assert progress["total"] == 35 and progress["done"] == 14
-    assert (progress["by_status"]["generated"], progress["by_status"]["pending"], progress["by_status"]["ready"]) == (14, 21, 0)
+    assert progress["total"] == 24 and progress["done"] == 14
+    assert (progress["by_status"]["generated"], progress["by_status"]["pending"], progress["by_status"]["ready"]) == (14, 10, 0)
 
 
 def test_progress_grows_by_one_per_pass(repo, reader, records, attempts, make_project):
@@ -143,8 +144,8 @@ def test_each_failure_reason_is_recorded(repo, reader, records, attempts, make_p
     assert all(v is not None for v in validations) and sum(1 for v in validations if not v["ok"]) == 4
 
 
-def test_integration_only_job_ends_as_in_s1(repo, reader, records, attempts, make_project):
-    make_project({"game.py": "game.py"})
+def test_integration_only_job_with_no_groups_finishes_at_planning(repo, reader, records, attempts, make_project):
+    make_project({"empty.py": "no_units.py"})
     job_id = start(repo, reader, levels=["integration"])
     model = FakeModel()
     result = run_pass(job_id, repo, reader, lambda f: None, NOW, then_generate=True, record_repo=records)

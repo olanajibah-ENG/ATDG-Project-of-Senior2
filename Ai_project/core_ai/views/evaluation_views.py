@@ -10,6 +10,7 @@ from rest_framework.response import Response
 from django.http import JsonResponse
 
 from core_ai.services.evaluation_prompt.evaluation_explanation import ExplanationEvaluator
+from core_ai.ai_engine.errors import GatewayUnavailable, QuotaExceeded
 from core_ai.mongo_utils import get_mongo_db
 from bson import ObjectId
 
@@ -66,6 +67,11 @@ def evaluate_explanation(request, explanation_id):
         
         return Response(response_data, status=status.HTTP_200_OK)
         
+    except QuotaExceeded as exc:
+        return Response({"error": exc.as_error()}, status=status.HTTP_403_FORBIDDEN)
+    except GatewayUnavailable:
+        return Response({"error": {"code": "environment_error", "message": "Quota service unavailable."}},
+                        status=status.HTTP_503_SERVICE_UNAVAILABLE)
     except Exception as e:
         return Response(
             {"error": f"Evaluation failed: {str(e)}"},

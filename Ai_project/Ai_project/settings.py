@@ -142,6 +142,7 @@ TESTGEN_LLM_MAX_TOKENS = 4000
 # None = the client's own model order.
 TESTGEN_LLM_MODEL = os.getenv("TESTGEN_LLM_MODEL", "").strip() or None
 TESTGEN_UNIT_PROMPT = os.getenv("TESTGEN_UNIT_PROMPT", "unit-v4")
+TESTGEN_CONTEXT_MODE = os.getenv("TESTGEN_CONTEXT_MODE", "graph")
 TESTGEN_EVAL_TAG = os.getenv("TESTGEN_EVAL_TAG", "").strip()
 # S3 — isolated run. Only the testgen_sandbox_worker (queue test_sandbox) starts containers.
 TEST_RUNS_COLLECTION = 'test_runs'
@@ -261,6 +262,15 @@ REST_FRAMEWORK = {
 }
 
 REDIS_HOST = os.environ.get('REDIS_HOST', 'localhost')  # localhost للتطوير، redis للـ Docker
+QUOTA_POLICY_REDIS_URL = os.environ.get("QUOTA_POLICY_REDIS_URL", "redis://localhost:6381/3")
+QUOTA_NOTIFICATION_TOKEN = os.environ.get("QUOTA_NOTIFICATION_TOKEN", "")
+QUOTA_POLICY_DB = {
+    "host": os.environ.get("QUOTA_POLICY_DB_HOST", "localhost"),
+    "port": int(os.environ.get("QUOTA_POLICY_DB_PORT", "3307")),
+    "database": os.environ.get("QUOTA_POLICY_DB_NAME", "upm_mysql_db"),
+    "user": os.environ.get("QUOTA_POLICY_DB_USER", ""),
+    "password": os.environ.get("QUOTA_POLICY_DB_PASSWORD", ""),
+}
 CELERY_BROKER_URL = os.environ.get('CELERY_BROKER_URL', f'redis://{REDIS_HOST}:6379/0')
 CELERY_RESULT_BACKEND = os.environ.get('CELERY_RESULT_BACKEND', f'redis://{REDIS_HOST}:6379/0')
 CELERY_ACCEPT_CONTENT = ['json']
@@ -268,6 +278,7 @@ CELERY_TASK_SERIALIZER = 'json'
 CELERY_RESULT_SERIALIZER = 'json'
 CELERY_TIMEZONE = 'UTC'
 CELERY_ENABLE_UTC = True
+CELERY_IMPORTS = ("core_ai.celery_tasks.quota_tasks",)
 # Test runs go to their own queue, consumed only by testgen_sandbox_worker (the only one with Docker).
 CELERY_TASK_ROUTES = {'core_ai.testgen.sandbox_pass': {'queue': 'test_sandbox'}}
 

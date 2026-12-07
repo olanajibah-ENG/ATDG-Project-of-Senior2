@@ -5,6 +5,7 @@ one generation pass per unit. While there is more to do it puts itself back on t
 calls `.get()` on another task: a task that waits on a task can deadlock the worker.
 """
 from datetime import datetime
+from functools import wraps
 
 from celery import shared_task
 from celery.signals import worker_ready
@@ -12,6 +13,7 @@ from django.conf import settings
 
 from core_ai.services.test_generation.generation import run_generation_pass
 from core_ai.services.test_generation.llm_facade import LLMFacade, default_client
+from core_ai.services.test_generation.publication import PublicationClosed
 from core_ai.services.test_generation.readers import get_reader
 from core_ai.services.test_generation.records import get_attempt_repo, get_record_repo
 from core_ai.services.test_generation.repo import get_job_repo
@@ -41,18 +43,40 @@ def schedule_sandbox_cleanup(sender, **kwargs):
                                      kwargs={"expires": 300})
 
 
-@shared_task(name="core_ai.testgen.advance_job")
+def _job_pass(function):
+    @wraps(function)
+    def guarded(job_id):
+        repo = get_job_repo()
+        job = repo.get(job_id)
+        if job:
+            if job.get("cancel_requested_at"):
+                finalize_cancellation.delay(job_id)
+                return {"job_id": job_id, "done": True}
+            repo.drain_publication(job)
+        try:
+            return function(job_id)
+        except PublicationClosed:
+            current = repo.get(job_id)
+            if current and current.get("cancel_requested_at"):
+                finalize_cancellation.delay(job_id)
+            return {"job_id": job_id, "done": True}
+    return guarded
+
+
+@shared_task(name="core_ai.testgen.advance_job", acks_late=True, reject_on_worker_lost=True)
+@_job_pass
 def advance_job(job_id):
     repo = get_job_repo()
     job = repo.get(job_id)
-    if job is None or job.get("status") in JobStatus.FINAL:
+    if job is None or job.get("status") in JobStatus.FINAL or job.get("cancel_requested_at"):
         return {"job_id": job_id, "done": True}
 
     if job.get("stage") in (JobStage.GENERATING, JobStage.REPAIRING):
         facade = LLMFacade(
-            default_client(), get_attempt_repo(),
+            default_client(owner_id=job["user_id"]), get_attempt_repo(),
             max_tokens=settings.TESTGEN_LLM_MAX_TOKENS,
             model=settings.TESTGEN_LLM_MODEL,
+            gateway_metadata=True,
         )
         if job["stage"] == JobStage.REPAIRING:
             from core_ai.services.test_generation.repair import run_repair_pass
@@ -64,7 +88,7 @@ def advance_job(job_id):
                 job_id, repo, get_record_repo(), get_attempt_repo(), get_reader(), facade,
                 datetime.utcnow(), max_requests=settings.TESTGEN_MAX_REQUESTS_PER_JOB,
             )
-        delay = 0                                   # next unit straight away
+        delay = result.countdown                     # next unit straight away unless a dispatch is pending
     elif job.get("records_created"):
         return {"job_id": job_id, "done": True}
     else:
@@ -86,14 +110,15 @@ def advance_job(job_id):
     return {"job_id": job_id, "done": result.done, "handover": getattr(result, "handover", False)}
 
 
-@shared_task(name="core_ai.testgen.sandbox_pass")
+@shared_task(name="core_ai.testgen.sandbox_pass", acks_late=True, reject_on_worker_lost=True)
+@_job_pass
 def sandbox_pass(job_id):
     """S3: one isolated run per pass. Routed to the queue `test_sandbox` (settings.CELERY_TASK_ROUTES),
     which only the sandbox worker consumes."""
     from core_ai.services.test_generation.sandbox.executor import get_executor
 
     job = get_job_repo().get(job_id)
-    if not job or job["status"] in JobStatus.FINAL:
+    if not job or job["status"] in JobStatus.FINAL or job.get("cancel_requested_at"):
         return {"job_id": job_id, "done": True}
     executor = get_executor()
     if job["stage"] == JobStage.PREFLIGHT:
@@ -127,3 +152,23 @@ def sandbox_pass(job_id):
 
 def enqueue_advance(job_id):
     advance_job.delay(job_id)
+
+
+@shared_task(name="core_ai.testgen.finalize_cancellation", acks_late=True, reject_on_worker_lost=True)
+def finalize_cancellation(job_id):
+    from core_ai.services.test_generation.cancellation import finish
+
+    finish(job_id, get_job_repo(), get_record_repo())
+
+
+@shared_task(name="core_ai.testgen.subset_run", queue="test_sandbox", acks_late=True, reject_on_worker_lost=True)
+def subset_run(run_id):
+    from core_ai.services.test_generation.sandbox.executor import get_executor
+    from core_ai.services.test_generation.subset_runs import MongoSubsetRunRepo, execute
+
+    delay = execute(
+        run_id, repo=MongoSubsetRunRepo(), jobs=get_job_repo(), records=get_record_repo(),
+        reader=get_reader(), executor=get_executor(),
+    )
+    if delay is not None:
+        subset_run.apply_async((run_id,), countdown=delay)

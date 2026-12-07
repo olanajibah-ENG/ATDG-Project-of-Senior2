@@ -5,14 +5,18 @@ Each work item pairs one planned unit with one applicable requested level.
 from core_ai.services.test_generation.graphify import queries
 from core_ai.services.test_generation.languages import python_adapter
 from .languages.python_hints import edge_hints
+from .integration_planning import plan_groups
 from .statuses import Level
 
 
-def work_items(units, levels):
-    for unit in units:
+def work_items(plan, levels):
+    units = {unit["id"]: unit for unit in plan["units"]}
+    for unit in units.values():
         for level in levels:
-            if level != Level.EDGE or unit.get('edge_hints'):
+            if level == Level.UNIT or (level == Level.EDGE and unit.get('edge_hints')):
                 yield unit, level
+    for group in plan.get("integration_groups", ()):
+        yield {**units[group["entry_unit_id"]], **group}, Level.INTEGRATION
 
 
 def build_plan(ready_files, skipped_files, levels, project_graph=None):
@@ -45,5 +49,10 @@ def build_plan(ready_files, skipped_files, levels, project_graph=None):
             units.append(unit)
         skipped.extend(file_skips)
 
-    plan = {"units": units, "skipped": skipped, "work_items_count": sum(1 for _ in work_items(units, levels))}
+    groups = []
+    if Level.INTEGRATION in levels and project_graph:
+        groups, integration_skips = plan_groups(project_graph, units, dict(ready_files))
+        skipped.extend(integration_skips)
+    plan = {"units": units, "skipped": skipped, "integration_groups": groups}
+    plan["work_items_count"] = sum(1 for _ in work_items(plan, levels))
     return plan, no_unit_paths
