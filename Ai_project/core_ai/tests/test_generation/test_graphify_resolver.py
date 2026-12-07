@@ -21,6 +21,47 @@ def test_call_through_a_typed_parameter_reaches_the_local_method():
     assert ("game.py::Student.drop_course", "game.py::Course.remove_student") in calls
 
 
+def test_integration_candidate_follows_a_resolved_typed_receiver():
+    entry = "game.py::Student.enroll"
+    assert list(queries.integration_candidates(_graph(GAME), [entry], GAME)) == [
+        [entry, "game.py::Course.add_student"],
+    ]
+
+
+def test_integration_candidates_respect_scope_confidence_and_breadth_first_caps():
+    entry, helper, second, third, fourth, fifth, other = (
+        "main.py::Cart.checkout", "main.py::Cart._validate", "other.py::check",
+        "other.py::price", "other.py::reserve", "other.py::save", "outside.py::send",
+    )
+    graph = {
+        "nodes": [
+            {"id": unit_id, "type": "function"}
+            for unit_id in [entry, helper, second, third, fourth, fifth, other]
+        ],
+        "edges": [
+            {"from": caller, "to": target, "relation": "calls", "confidence": confidence}
+            for caller, target, confidence in [
+                (entry, other, "EXTRACTED"),
+                (entry, second, "INFERRED"),
+                (entry, helper, "EXTRACTED"),
+                (helper, fourth, "EXTRACTED"),
+                (helper, entry, "EXTRACTED"),
+                (helper, third, "EXTRACTED"),
+                (helper, second, "EXTRACTED"),
+                (second, fifth, "EXTRACTED"),
+            ]
+        ],
+    }
+
+    assert list(queries.integration_candidates(graph, [helper, entry], ["main.py", "other.py"])) == [
+        [entry, helper, second, third],
+    ]
+    graph["edges"] = [edge for edge in graph["edges"] if edge["to"] not in (third, fourth)]
+    assert list(queries.integration_candidates(graph, [entry], ["main.py", "other.py"])) == [
+        [entry, helper, second],
+    ]
+
+
 def test_super_call_reaches_the_parent_constructor():
     calls = _calls(_graph(GAME))
     assert ("game.py::Professor.__init__", "game.py::Person.__init__") in calls

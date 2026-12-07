@@ -7,6 +7,7 @@
 Field by field: specs/001-test-job-plan/data-model.md and specs/002-unit-test-generation/data-model.md
 """
 import uuid
+import hashlib
 from datetime import datetime
 
 
@@ -41,7 +42,7 @@ def new_job(*, user_id, project_id, version_number, paths, levels, files, now=No
 
 def new_record(job_id, unit, level, now=None):
     now = now or datetime.utcnow()
-    return {
+    record = {
         "record_id": "t_" + uuid.uuid4().hex[:10],
         "job_id": job_id,
         "unit_id": unit["id"],
@@ -66,6 +67,13 @@ def new_record(job_id, unit, level, now=None):
         "created_at": now,
         "updated_at": now,
     }
+    if "group_id" in unit:
+        record.update(
+            record_id="t_" + hashlib.sha256(f"{job_id}:{unit['group_id']}".encode("utf-8")).hexdigest(),
+            group_id=unit["group_id"], entry_unit_id=unit["entry_unit_id"],
+            member_unit_ids=list(unit["member_unit_ids"]), covered_unit_ids=[],
+        )
+    return record
 
 
 def new_attempt(*, job_id, record_id, unit_id, level, purpose, prompt_version, request_hash, now=None, eval_tag=None):

@@ -1,10 +1,15 @@
 import logging
+from django.http import Http404
+from django.db.models import Q
+from django.utils.decorators import method_decorator
+from django.views.decorators.cache import never_cache
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny
 from django.utils import timezone
-from .models import Notification
+from .models import Notification, QUOTA_THRESHOLD
+from .quota_alerts import create_quota_alert, visible_notifications
 from .tasks import (
     send_project_notification_task,
     send_code_notification_task,
@@ -118,6 +123,8 @@ def create_documentation_notification(request):
 @api_view(['POST'])
 @permission_classes([AllowAny])
 def create_custom_notification(request):
+    if str(request.data.get("notification_type", "")).upper() == QUOTA_THRESHOLD:
+        return create_quota_alert(request)
     try:
         notification = Notification.objects.create(
             user_email=request.data.get('user_email'),
@@ -279,7 +286,7 @@ def get_notification_task_status(request):
     if not task_id:
         return Response({'error': 'task_id required'}, status=status.HTTP_400_BAD_REQUEST)
     try:
-        obj = Notification.objects.filter(task_id=task_id).first()
+        obj = visible_notifications(request).filter(task_id=task_id).first()
         if not obj:
             return Response({'status': 'unknown'}, status=status.HTTP_404_NOT_FOUND)
         return Response({'status': obj.status, 'error_message': obj.error_message}, status=status.HTTP_200_OK)
@@ -320,26 +327,8 @@ class NotificationListView(generics.ListAPIView):
         Returns empty list if no notifications found instead of 500 error
         """
         try:
-            # Start with base queryset ordered by creation date
-            queryset = Notification.objects.all().order_by('-created_at')
-            
-            # Get user_email from query params
-            user_email = self.request.query_params.get('user_email')
-            
-            if user_email:
-                # Log the filtering attempt
-                self.logger.info(f"Filtering notifications for user_email: {user_email}")
-                
-                # Filter by user_email - use filter() instead of get() to avoid exceptions
-                queryset = queryset.filter(user_email=user_email)
-                
-                # Log the count for debugging
-                count = queryset.count()
-                self.logger.info(f"Found {count} notifications for user_email: {user_email}")
-            else:
-                self.logger.warning("No user_email parameter provided in request")
-            
-            return queryset
+            user_email = self.request.query_params.get('user_email') or None
+            return visible_notifications(self.request, email=user_email).order_by('-created_at')
             
         except Exception as e:
             # Log the full error with traceback
@@ -348,6 +337,7 @@ class NotificationListView(generics.ListAPIView):
             # Return empty queryset instead of raising exception
             return Notification.objects.none()
     
+    @method_decorator(never_cache)
     def list(self, request, *args, **kwargs):
         """
         Override list method to add additional error handling
@@ -377,14 +367,20 @@ class NotificationDetailView(generics.RetrieveAPIView):
     permission_classes = [AllowAny]
     lookup_field = 'id'
     lookup_url_kwarg = 'pk'
+
+    def get_queryset(self):
+        return visible_notifications(self.request)
     
     def get_exception_handler_context(self):
         """Override to provide better error handling"""
         return super().get_exception_handler_context()
     
+    @method_decorator(never_cache)
     def get(self, request, *args, **kwargs):
         try:
             return super().get(request, *args, **kwargs)
+        except Http404:
+            raise
         except Exception as e:
             return Response({
                 'error': str(e),
@@ -396,7 +392,7 @@ class NotificationMarkReadView(APIView):
     permission_classes = [AllowAny]
     
     def post(self, request, notification_id):
-        obj = Notification.objects.filter(id=notification_id).first()
+        obj = visible_notifications(request).filter(id=notification_id).first()
         if not obj:
             return Response({'error':'not found'}, status=status.HTTP_404_NOT_FOUND)
         obj.mark_as_read()
@@ -405,12 +401,14 @@ class NotificationMarkReadView(APIView):
             'message': 'تم تحديث الإشعار'
         }, status=status.HTTP_200_OK)
 
+    patch = post
+
 
 class NotificationResendView(APIView):
     permission_classes = [AllowAny]
     
     def post(self, request, notification_id):
-        obj = Notification.objects.filter(id=notification_id).first()
+        obj = visible_notifications(request).exclude(notification_type=QUOTA_THRESHOLD).filter(id=notification_id).first()
         if not obj:
             return Response({'error': 'not found'}, status=status.HTTP_404_NOT_FOUND)
         
@@ -450,7 +448,9 @@ class NotificationMarkAllReadView(APIView):
     
     def post(self, request):
         user_email = request.data.get('user_email')
-        qs = Notification.objects.filter(user_email=user_email, is_read=False)
+        qs = visible_notifications(request).filter(
+            Q(notification_type=QUOTA_THRESHOLD) | Q(user_email=user_email), is_read=False,
+        )
         count = qs.count()
         for n in qs:
             n.mark_as_read()
@@ -467,6 +467,9 @@ class NotificationDeleteView(generics.DestroyAPIView):
     lookup_url_kwarg = 'notification_id'
     lookup_field = 'id'
     permission_classes = [AllowAny]
+
+    def get_queryset(self):
+        return visible_notifications(self.request)
     
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
@@ -480,25 +483,27 @@ class NotificationDeleteView(generics.DestroyAPIView):
 class NotificationStatsView(APIView):
     permission_classes = [AllowAny]
     
+    @method_decorator(never_cache)
     def get(self, request):
         from django.utils import timezone
         from datetime import timedelta
         
         # Basic counts
-        total = Notification.objects.count()
-        sent = Notification.objects.filter(status='SENT').count()
-        unread = Notification.objects.filter(is_read=False).count()
-        read = Notification.objects.filter(is_read=True).count()
-        processing = Notification.objects.filter(status='PROCESSING').count()
-        failed = Notification.objects.filter(status='FAILED').count()
+        notifications = visible_notifications(request)
+        total = notifications.count()
+        sent = notifications.filter(status='SENT').count()
+        unread = notifications.filter(is_read=False).count()
+        read = notifications.filter(is_read=True).count()
+        processing = notifications.filter(status='PROCESSING').count()
+        failed = notifications.filter(status='FAILED').count()
         
         # Time-based counts
         now = timezone.now()
-        today = Notification.objects.filter(created_at__date=now.date()).count()
+        today = notifications.filter(created_at__date=now.date()).count()
         week_ago = now - timedelta(days=7)
-        this_week = Notification.objects.filter(created_at__gte=week_ago).count()
+        this_week = notifications.filter(created_at__gte=week_ago).count()
         month_ago = now - timedelta(days=30)
-        this_month = Notification.objects.filter(created_at__gte=month_ago).count()
+        this_month = notifications.filter(created_at__gte=month_ago).count()
         
         return Response({
             'total': total,

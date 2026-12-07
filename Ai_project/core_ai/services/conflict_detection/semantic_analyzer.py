@@ -3,7 +3,7 @@ import json
 import re
 from typing import List, Dict, Any
 
-from core_ai.ai_engine.llm_client import LLMClient
+from core_ai.ai_engine.gateway import LLMGateway
 from .schemas import ConflictItem, ChangeType, SeverityLevel
 from .prompts.conflict_prompts import SEMANTIC_PROMPT
 
@@ -50,7 +50,8 @@ class SemanticAnalyzer:
 
         for attempt in range(1, max_attempts + 1):
             try:
-                response = LLMClient.call_model(
+                response = LLMGateway().call_text(
+                    feature="conflict_detection", attempt=attempt,
                     system_prompt="You are a senior software architect. Respond with valid JSON only, no markdown.",
                     user_prompt=prompt,
                     temperature=0.0,

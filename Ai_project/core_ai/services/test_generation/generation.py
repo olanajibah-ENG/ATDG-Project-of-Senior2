@@ -16,7 +16,9 @@ from core_ai.services.test_generation.acceptance import test_sha256
 from core_ai.services.test_generation.validation.contract_metrics import contract_metrics
 from core_ai.services.test_generation.languages.base import adapter_for
 from core_ai.services.test_generation.languages.python_adapter import is_python, split_unit_id
-from core_ai.services.test_generation.llm_facade import DispatchPending, ModelUnavailable, RequestLimit
+from core_ai.services.test_generation.llm_facade import (
+    DispatchPending, GatewayUnavailable, ModelUnavailable, QuotaExceeded, RequestLimit,
+)
 from core_ai.services.test_generation.records import new_record
 from core_ai.services.test_generation.runner import PassResult
 from core_ai.services.test_generation.statuses import (
@@ -32,13 +34,15 @@ STOP_MESSAGES = {
     StopReason.REQUEST_LIMIT_REACHED:
         "This job reached its limit of model requests. Tests already generated are kept; the rest "
         "are still pending. Start a new job to continue.",
+    StopReason.ENVIRONMENT_ERROR:
+        "The quota service could not be reached. Tests already generated are kept.",
 }
 
 
 def create_records(job, record_repo):
     """One record per (planned unit, requested level), in plan order."""
     records = [new_record(job["job_id"], unit, level)
-               for unit, level in planner.work_items(job["plan"]["units"], job["levels"])]
+               for unit, level in planner.work_items(job["plan"], job["levels"])]
     record_repo.create_many(records)
     return len(records)
 
@@ -53,7 +57,8 @@ def progress_from_records(counts, plan):
 def _analyses_for(unit, job, reader):
     """Stored analysis of the unit's file and of its callees' files, by path."""
     file_ids = {f["path"]: f["file_id"] for f in job["files"]}
-    paths = {unit["file"]} | {split_unit_id(c)[0] for c in unit.get("callees") or []}
+    related = (unit.get("callees") or []) + (unit.get("member_unit_ids") or [])
+    paths = {unit["file"]} | {split_unit_id(c)[0] for c in related}
     out = {}
     for path in paths:
         if path in file_ids:
@@ -61,6 +66,15 @@ def _analyses_for(unit, job, reader):
             if analysis is not None:
                 out[path] = analysis
     return out
+
+
+def _planned_target(job, record):
+    unit = next((unit for unit in job["plan"]["units"] if unit["id"] == record["unit_id"]), None)
+    if "group_id" not in record or unit is None:
+        return unit
+    group = next((group for group in job["plan"].get("integration_groups", ())
+                  if group["group_id"] == record["group_id"]), None)
+    return {**unit, **group} if group else None
 
 
 def _finish(job, repo, record_repo, *, stop_reason=None):
@@ -86,6 +100,15 @@ def _finish(job, repo, record_repo, *, stop_reason=None):
     return PassResult(done=True)
 
 
+def block_for_quota(job, repo, record_repo, refusal):
+    repo.update(job["job_id"], {
+        "status": JobStatus.BLOCKED_QUOTA,
+        "progress": progress_from_records(record_repo.counts(job["job_id"]), job["plan"]),
+        "error": refusal.as_error(),
+    })
+    return PassResult(done=True)
+
+
 def run_generation_pass(job_id, repo, record_repo, attempt_repo, reader, llm, now, *,
                         max_requests=20, strategy=None):
     job = repo.get(job_id)
@@ -98,7 +121,7 @@ def run_generation_pass(job_id, repo, record_repo, attempt_repo, reader, llm, no
         return _finish(job, repo, record_repo)
 
     strategy = strategy or STRATEGIES[record["level"]]()
-    unit = next((u for u in job["plan"]["units"] if u["id"] == record["unit_id"]), None)
+    unit = _planned_target(job, record)
     adapter = adapter_for("python", record["file"])
     context = strategy.build_context(unit, _analyses_for(unit, job, reader), adapter) if unit else None
 
@@ -125,8 +148,8 @@ def run_generation_pass(job_id, repo, record_repo, attempt_repo, reader, llm, no
         try:
             result = llm.request(jobs=repo, limit=max_requests, n=1, earlier=earlier,
                                  system=system, user=user, **common)
-        except DispatchPending:
-            return PassResult(done=False, countdown=2)
+        except DispatchPending as exc:
+            return PassResult(done=False, countdown=exc.countdown)
         except RequestLimit:
             repo.update(job_id, {"error": {"code": StopReason.REQUEST_LIMIT_REACHED,
                                           "message": STOP_MESSAGES[StopReason.REQUEST_LIMIT_REACHED]}})
@@ -134,6 +157,10 @@ def run_generation_pass(job_id, repo, record_repo, attempt_repo, reader, llm, no
             return PassResult(done=False)
         except ModelUnavailable:
             return _finish(job, repo, record_repo, stop_reason=StopReason.MODEL_UNAVAILABLE)
+        except QuotaExceeded as exc:
+            return block_for_quota(job, repo, record_repo, exc)
+        except GatewayUnavailable:
+            return _finish(job, repo, record_repo, stop_reason=StopReason.ENVIRONMENT_ERROR)
 
         python_paths = [f["path"] for f in job["files"] if is_python(f.get("file_type"), f.get("path"))]
         checked = validator.validate(result.text, unit_id=record["unit_id"], level=level,
@@ -148,7 +175,7 @@ def run_generation_pass(job_id, repo, record_repo, attempt_repo, reader, llm, no
             to_status = RecordStatus.GENERATED
             fields.update(
                 reason_code=None, reason_detail=None,
-                test_path=assembler.test_path(record["unit_id"], level),
+                test_path=assembler.test_path(record["unit_id"], level, group_id=record.get("group_id")),
                 test_code=assembler.assemble(checked.code, unit_id=record["unit_id"],
                                              level=level, body_hash=record.get("body_hash"), job_id=job_id),
             )

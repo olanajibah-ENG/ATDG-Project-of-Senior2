@@ -7,8 +7,12 @@ from core_ai.services.test_generation.context import test_name_stem
 from core_ai.services.test_generation.languages.python_adapter import module_name, split_unit_id
 
 
-def test_path(unit_id, level="unit"):
+def test_path(unit_id, level="unit", *, group_id=None):
     """`pkg/game.py::Student.enroll` → `tests/generated/test_pkg_game_Student_enroll__unit.py`"""
+    if level == "integration":
+        if not group_id:
+            raise ValueError("Integration test path requires a group ID.")
+        return f"tests/generated/integration/test_{test_name_stem(unit_id)}_{group_id}__integration.py"
     path, _, _ = split_unit_id(unit_id)
     file_stem = module_name(path).replace(".", "_")
     directory = "tests/generated/edge" if level == "edge" else "tests/generated"

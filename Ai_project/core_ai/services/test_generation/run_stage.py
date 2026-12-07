@@ -12,6 +12,7 @@ without it. The job's coverage comes only from the final run in which every test
 from dataclasses import dataclass, replace
 from django.conf import settings
 from . import flaky, snapshots
+from .integration_evidence import verify_call_evidence
 from .strategies import STRATEGIES, active_level
 
 from core_ai.services.test_generation import acceptance, coverage, results
@@ -141,6 +142,7 @@ def run_sandbox_pass(job_id, repo, record_repo, run_repo, reader, executor, now,
     run_id = f"sbx_{job_id}_{record['record_id']}_{state['runs']}"
     spec = RunSpec(run_id=run_id, job_id=job_id, src_volume=state["src_volume"],
                    env_volume=(job.get('preflight') or {}).get('volume'),
+                   evidence_version=job["version_number"] if record.get("group_id") else None,
                    test_files=workspace.record_test_files([record]),
                    test_paths=[record["test_path"]], timeout_s=min(300, max(limits.timeout_s, 30 * expected_cases(record.get("test_code")) + 30)), with_coverage=True)
     collection = replace(spec, mode=RunMode.COLLECT_ONLY, with_coverage=False, run_id=run_id + "_collect")
@@ -158,11 +160,24 @@ def run_sandbox_pass(job_id, repo, record_repo, run_repo, reader, executor, now,
 
     verdict = results.verdict(output, adapter.expected_test_names(record.get("test_code")),
                               set(state.get("project_names") or []))
+    call_report, covered = None, []
+    if verdict.acceptable and record.get("group_id"):
+        call_report, covered = verify_call_evidence(
+            output.call_lines_json, reader=reader, job=job, record=record, run_id=run_id,
+        )
+        if record["entry_unit_id"] not in covered or len(covered) < 2:
+            verdict = results.Verdict(
+                RecordStatus.TEST_FAILED, RunReason.INTEGRATION_COVERAGE_MISSING,
+                "The isolated test call must execute the entry and another group member.", verdict.tests,
+            )
     reduced = results.reduce_coverage(output.cov_json) if verdict.acceptable else None
 
-    run_repo.add(new_run(run_id=run_id, job_id=job_id, record_id=record["record_id"], kind="record",
+    run = new_run(run_id=run_id, job_id=job_id, record_id=record["record_id"], kind="record",
                          version_number=job["version_number"], test_paths=spec.test_paths, output=output,
-                         verdict=verdict, coverage=reduced, tests=verdict.tests, now=now))
+                         verdict=verdict, coverage=reduced, tests=verdict.tests, now=now)
+    if call_report is not None:
+        run["integration_call_lines"] = call_report
+    run_repo.add(run)
     record_repo.update(record["record_id"], {
         "run_id": run_id, "executed": output.started,
         "run_result": {"exit_code": output.exit_code, "duration_s": output.duration_s,
@@ -171,7 +186,7 @@ def run_sandbox_pass(job_id, repo, record_repo, run_repo, reader, executor, now,
     if verdict.acceptable:
         acceptance.accept(record_repo, record, job=job, run_id=run_id, verdict=verdict,
                           duration_s=output.duration_s, contribution=coverage.record_contribution(reduced),
-                          now=now)
+                          now=now, covered_unit_ids=covered)
     else:
         acceptance.reject(record_repo, record, verdict=verdict, run_id=run_id)
         if (record.get("attempts_used") and record["attempts_used"] >= settings.TESTGEN_MAX_REPAIR_ATTEMPTS

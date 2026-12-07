@@ -4,14 +4,14 @@ from django.conf import settings
 
 from . import assembler
 from .acceptance import test_sha256
-from .generation import _analyses_for
+from .generation import STOP_MESSAGES, _analyses_for, _planned_target, block_for_quota
 from .languages.base import adapter_for
 from .languages.python_adapter import split_unit_id
-from .llm_facade import DispatchPending, ModelUnavailable, RequestLimit, logical_attempt_id
+from .llm_facade import DispatchPending, GatewayUnavailable, ModelUnavailable, QuotaExceeded, RequestLimit, logical_attempt_id
 from .prompts import repair as prompt
 from .records import max_repair_attempts
 from .runner import PassResult
-from .statuses import Actor, JobStage, RecordStatus, RepairReason
+from .statuses import Actor, JobStage, RecordStatus, RepairReason, StopReason
 from .strategies import STRATEGIES, active_level
 from .validation import repair_guards, validator
 from .validation.contract_metrics import contract_metrics
@@ -34,6 +34,15 @@ def exhaust_all(job_id, jobs, records, level):
     return PassResult(done=True, handover=True)
 
 
+def _close_after_environment_error(job_id, jobs, records, level):
+    reason = StopReason.ENVIRONMENT_ERROR
+    while record := records.next_repairable(job_id, level):
+        finalize(records, record)
+    jobs.update(job_id, {"stage": JobStage.SANDBOX_RUN,
+                         "error": {"code": reason, "message": STOP_MESSAGES[reason]}})
+    return PassResult(done=True, handover=True)
+
+
 def run_repair_pass(job_id, *, jobs, records, attempts, llm, reader, strategy=None, adapter=None):
     job = jobs.get(job_id)
     level = active_level(job, records)
@@ -41,12 +50,15 @@ def run_repair_pass(job_id, *, jobs, records, attempts, llm, reader, strategy=No
     if record is None:
         jobs.update(job_id, {"stage": JobStage.SANDBOX_RUN})
         return PassResult(done=True, handover=True)
-    if (job.get("error") or {}).get("code") == "model_unavailable":
+    stop_reason = (job.get("error") or {}).get("code")
+    if stop_reason == StopReason.MODEL_UNAVAILABLE:
         return exhaust_all(job_id, jobs, records, level)
+    if stop_reason == StopReason.ENVIRONMENT_ERROR:
+        return _close_after_environment_error(job_id, jobs, records, level)
     level = record["level"]
     strategy = strategy or STRATEGIES[level]()
     adapter = adapter or adapter_for("python", record["file"])
-    unit = next(u for u in job["plan"]["units"] if u["id"] == record["unit_id"])
+    unit = _planned_target(job, record)
     context = strategy.build_context(unit, _analyses_for(unit, job, reader), adapter)
     history = record.get("attempts") or []
     generated = next((a for a in attempts.list(job_id) if history and a["attempt_id"] == history[0]["attempt_id"]), {})
@@ -77,8 +89,8 @@ def run_repair_pass(job_id, *, jobs, records, attempts, llm, reader, strategy=No
         result = llm.request(jobs=jobs, limit=settings.TESTGEN_MAX_REQUESTS_PER_JOB,
                              n=n, earlier=earlier,
                              system=system, user=user, **common)
-    except DispatchPending:
-        return PassResult(done=False, countdown=2)
+    except DispatchPending as exc:
+        return PassResult(done=False, countdown=exc.countdown)
     except RequestLimit:
         jobs.update(job_id, {"error": {"code": "request_limit_reached", "message": "Model request limit reached."}})
         records.transition(rid, record["status"], Actor.FINALIZE, {"repair_closed": True,
@@ -87,6 +99,10 @@ def run_repair_pass(job_id, *, jobs, records, attempts, llm, reader, strategy=No
         return PassResult(done=True, handover=True)
     except ModelUnavailable:
         return exhaust_all(job_id, jobs, records, level)
+    except QuotaExceeded as exc:
+        return block_for_quota(job, jobs, records, exc)
+    except GatewayUnavailable:
+        return _close_after_environment_error(job_id, jobs, records, level)
     answer = strategy.parse_repair_answer(result.text)
     used = int(record.get("attempts_used") or 0) + 1
     fields = {"attempts_used": used}
@@ -130,7 +146,9 @@ def run_repair_pass(job_id, *, jobs, records, attempts, llm, reader, strategy=No
                 item["outcome"] = "duplicate"
             else:
                 status = RecordStatus.GENERATED
-                fields.update(test_code=code, test_path=assembler.test_path(unit["id"], level), reason_code=None,
+                fields.update(test_code=code, test_path=assembler.test_path(
+                    unit["id"], level, group_id=record.get("group_id"),
+                ), reason_code=None,
                               reason_detail=None, last_rejection=None)
                 item.update(outcome="written", changed_assertions=guard.changed_assertions)
         if rule:

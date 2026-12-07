@@ -5,6 +5,8 @@ A record points at its last run; the job points at the final run its coverage ca
 import copy
 from datetime import datetime
 
+from .publication import insert_outcome
+
 
 def new_run(*, run_id, job_id, record_id, kind, version_number, test_paths, output, verdict, coverage=None,
             tests=None, now=None, keep_junit=False):
@@ -79,7 +81,7 @@ class MongoRunRepo:
         return doc
 
     def add(self, run):
-        self._col().insert_one(copy.deepcopy(run))
+        insert_outcome(self._col(), copy.deepcopy(run), run["run_id"])
 
     def get(self, run_id):
         return self._clean(self._col().find_one({"run_id": run_id}))

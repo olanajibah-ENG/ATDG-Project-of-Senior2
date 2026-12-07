@@ -16,6 +16,7 @@ django-celery-beat==2.7.0
 
 # Utilities
 requests==2.31.0
+PyJWT>=2.10,<3
 python-dotenv==1.0.0
 
 # Development only (اختياري)

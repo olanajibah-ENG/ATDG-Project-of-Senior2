@@ -119,6 +119,9 @@ if not DATABASES['default']['PASSWORD']:
     else:
         raise ValueError("❌ MYSQL_PASSWORD must be set in production environment")
 
+QUOTA_MAX_REQUESTS = int(os.environ.get("QUOTA_MAX_REQUESTS", "50"))
+QUOTA_POLICY_REDIS_URL = os.environ.get("QUOTA_POLICY_REDIS_URL", "redis://localhost:6381/3")
+
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'rest_framework_simplejwt.authentication.JWTAuthentication',

@@ -16,7 +16,7 @@ def test_same_unit_has_distinct_edge_context_prompt_and_cache_key():
     inputs = (unit, {"demo.py": analysis}, adapter)
     context = edge.build_context(*inputs)
     assert context["edge_hints"] == [{"kind": "boundary", "expression": "min(n, 5)"}]
-    assert context["kind"] == "edge" and edge.prompt_version == "edge-v2"
+    assert context["kind"] == "edge" and edge.prompt_version == "edge-v3"
     assert edge.request_hash(context) != ordinary.request_hash(ordinary.build_context(*inputs))
     _, prompt = edge.build_prompt(context, adapter)
     assert "min(n, 5)" in prompt and "test_limit__edge_<n>" in prompt

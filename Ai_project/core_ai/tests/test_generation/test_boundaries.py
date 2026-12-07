@@ -1,7 +1,7 @@
 """Feature 1 lives inside core_ai, laid out like the other features. Its boundary is no longer a
 separate app, so it is checked here by reading the source:
 
-1. Inside services/test_generation, only llm_facade.py imports the language-model client, and
+1. Inside services/test_generation, only llm_facade.py imports the shared language-model gateway, and
    nothing is imported from another feature (explanation engine, conflict detection, evaluation).
 2. The package uses only the shared parts of core_ai.
 3. Outside the package, only Feature 1's own entry files import it. Conflict detection and the
@@ -25,8 +25,10 @@ PACKAGE = "core_ai.services.test_generation"
 
 OTHER_FEATURES = ("core_ai.ai_engine", "core_ai.services.conflict_detection",
                   "core_ai.services.evaluation_prompt", "core_ai.services.preprocessing")
-SHARED_ALLOWED = ("core_ai.mongo_utils", "core_ai.celery_tasks.analyze_task",
-                  "core_ai.ai_engine.llm_client", "core_ai.models.testgen",
+GATEWAY_MODULES = ("core_ai.ai_engine.gateway", "core_ai.ai_engine.estimation", "core_ai.ai_engine.errors")
+SHARED_ALLOWED = ("core_ai.mongo_utils", "core_ai.celery_tasks.analyze_task", "core_ai.models.testgen",
+                  "core_ai.authentication",
+                  *GATEWAY_MODULES,
                   "core_ai.services.project_versioning", PACKAGE)
 ENTRY_FILES = {
     "core_ai/views/testgen_views.py",
@@ -60,12 +62,12 @@ def _imports(path):
     return found
 
 
-def test_only_the_facade_imports_the_llm_client_and_no_other_feature_is_imported():
+def test_only_the_facade_imports_gateway_modules_and_no_other_feature_is_imported():
     offenders = []
     for path in _python_files(PACKAGE_DIR):
         is_facade = os.path.basename(path) == "llm_facade.py"
         for name in _imports(path):
-            if "llm_client" in name:
+            if name.startswith(GATEWAY_MODULES):
                 if not is_facade:
                     offenders.append((_rel(path), name))
             elif name.startswith(OTHER_FEATURES):
