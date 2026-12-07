@@ -52,6 +52,11 @@ const buildUrl = (servicePrefix: string, endpoint: string): string => {
 };
 
 export const API_ENDPOINTS = {
+  quota: {
+    me: () => buildUrl(API_CONFIG.PREFIX.AI, 'quota/me/'),
+    policies: () => buildUrl(API_CONFIG.PREFIX.UPM, 'quota/policies/'),
+    policy: (id: number | string) => buildUrl(API_CONFIG.PREFIX.UPM, `quota/policies/${id}/`),
+  },
   // 1. المصادقة (موجهة لخدمة UPM)
   auth: {
     signup: () => buildUrl(API_CONFIG.PREFIX.UPM, 'signup/'),           // → /api/upm/signup/

@@ -39,3 +39,4 @@ Ai_project/evaluation/paper_sets/cascade_test/
 RefactoringMiner/
 
 .vscode/
+Ai_project/evaluation/llm_cache/

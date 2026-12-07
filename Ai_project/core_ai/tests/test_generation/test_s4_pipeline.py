@@ -1,4 +1,5 @@
 from datetime import datetime
+import json
 
 import pytest
 
@@ -58,7 +59,11 @@ def test_job_through_repair_and_final_run(job, repo, reader, records, attempts, 
         if j["status"].startswith("completed"):
             break
         if j["stage"] == "repairing":
-            model = lambda *args, **kwargs: {"text": reply}
+            def model(system, user, **kwargs):
+                payload = json.loads(user[user.index('{"context"'):])
+                assert payload["context"]["unit"]["docstring"] == "Return zero for this unit."
+                assert payload["docstring"] == "Return zero for this unit."
+                return {"text": reply}
             repair.run_repair_pass(job, jobs=repo, records=records, attempts=attempts, reader=reader,
                                    llm=LLMFacade(model, attempts))
         else:

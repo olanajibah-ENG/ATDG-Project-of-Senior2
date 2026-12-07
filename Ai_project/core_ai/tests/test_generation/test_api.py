@@ -23,8 +23,10 @@ def _auth(user_id=7):
     return {"HTTP_AUTHORIZATION": f"Bearer {make_token(user_id=user_id)}"}
 
 
-def _post(body, user_id=7, auth=True):
+def _post(body, user_id=7, auth=True, key=None):
     extra = _auth(user_id) if auth else {}
+    if key is not None:
+        extra["HTTP_IDEMPOTENCY_KEY"] = key
     request = factory.post("/api/analysis/tests/jobs/", data=json.dumps(body),
                            content_type="application/json", **extra)
     response = views.JobListView.as_view()(request)
@@ -64,6 +66,35 @@ def test_start_with_only_project_id(repo, reader, make_project, enqueued):
     assert job["user_id"] == "7"
     assert job["levels"] == ["unit", "edge", "integration"]
     assert [f["path"] for f in job["files"]] == ["game.py", "app.js"]
+
+
+def test_idempotency_replays_normalized_requests_and_releases_deleted_jobs(repo, reader, make_project, enqueued):
+    make_project({"game.py": "game.py"}, version=1)
+    first = _post({"project_id": PROJECT_ID, "levels": ["edge", "unit"]}, key="once")
+    job_id = first.data["job_id"]
+    repo.update(job_id, {"status": "completed"})
+    matching = _post({"project_id": PROJECT_ID, "version_number": 1, "levels": ["unit", "edge"]}, key="once")
+    conflict = _post({"project_id": PROJECT_ID, "levels": ["integration"]}, key="once")
+    assert first.status_code == 202
+    assert (matching.status_code, matching.data["job_id"], matching.data["status"]) == (200, job_id, "completed")
+    assert conflict.status_code == 409 and conflict.data["error"]["code"] == "idempotency_key_conflict"
+    assert enqueued == [job_id]
+    del repo._jobs[job_id]
+    replacement = _post({"project_id": PROJECT_ID}, key="once")
+    assert replacement.status_code == 202 and replacement.data["job_id"] != job_id
+
+
+def test_concurrent_idempotency_replay_enqueues_once(repo, make_project, enqueued):
+    from concurrent.futures import ThreadPoolExecutor
+
+    make_project({"game.py": "game.py"})
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        responses = list(workers.map(
+            lambda _: _post({"project_id": PROJECT_ID}, key="concurrent"), range(2),
+        ))
+    assert sorted(response.status_code for response in responses) == [200, 202]
+    assert {response.data["job_id"] for response in responses} == set(enqueued)
+    assert len(enqueued) == 1
 
 
 @pytest.mark.parametrize("body, field", [
@@ -115,12 +146,12 @@ def test_plan_shape(repo, reader, make_project, enqueued):
 
     response = _get(views.JobPlanView, job_id)
     assert response.status_code == 200
-    assert set(response.data) == {"units", "skipped", "work_items_count"}
+    assert set(response.data) == {"units", "skipped", "integration_groups", "work_items_count"}
     assert len(response.data["units"]) == 14
     assert all(set(u) == {"id", "file", "kind"} for u in response.data["units"])    # no internals
     assert {"id": "game.py::Student.enroll", "file": "game.py", "kind": "method"} in response.data["units"]
-    assert response.data["skipped"] == [{"path": "app.js", "reason": "unsupported_language"}]
-    assert response.data["work_items_count"] == 35
+    assert {"path": "app.js", "reason": "unsupported_language"} in response.data["skipped"]
+    assert response.data["work_items_count"] == 24
 
 
 def test_plan_before_the_first_pass_is_409(repo, reader, make_project, enqueued):
@@ -163,9 +194,9 @@ def test_status_after_planning(repo, reader, make_project, enqueued):
     data = _get(views.JobDetailView, job_id).data
 
     assert (data["status"], data["stage"]) == ("completed", "planned")
-    assert data["progress"]["total"] == 35 and data["progress"]["done"] == 0
-    assert data["progress"]["by_status"]["pending"] == 35
-    assert data["progress"]["by_status"]["skipped"] == 1
+    assert data["progress"]["total"] == 24 and data["progress"]["done"] == 0
+    assert data["progress"]["by_status"]["pending"] == 24
+    assert data["progress"]["by_status"]["skipped"] == 6
     assert {"path": "app.js", "status": "skipped", "reason": "unsupported_language"} in data["files"]
     assert {"path": "game.py", "status": "pending"} in data["files"]
 

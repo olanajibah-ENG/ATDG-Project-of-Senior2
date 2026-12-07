@@ -15,7 +15,7 @@ from typing import ClassVar, Optional
 
 from pydantic import BaseModel, Field
 
-from .llm_client import LLMClient
+from .gateway import LLMGateway
 
 logger = logging.getLogger(__name__)
 
@@ -104,10 +104,10 @@ class DocumentationState(BaseModel):
 # ---------------------------------------------------------------------------
 
 class BaseAgent:
-    """Thin wrapper around LLMClient — keeps backward-compat .ask_ai() interface."""
+    """Expose the existing text interface for documentation agents."""
 
     def ask_ai(self, system_prompt: str, user_prompt: str) -> str:
-        return LLMClient.call_model(system_prompt, user_prompt, temperature=0.0)
+        return LLMGateway().call_text(system_prompt, user_prompt, feature="documentation", temperature=0.0)
 
 
 # ---------------------------------------------------------------------------

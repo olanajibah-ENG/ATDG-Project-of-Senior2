@@ -72,6 +72,13 @@ def run_container_options(spec, src_volume, tests_volume, out_volume):
     command = adapter.run_argv(spec.test_paths, spec.timeout_s, spec.with_coverage and not collect)
     if collect:
         command.append("--collect-only")
+    elif spec.with_coverage and spec.evidence_version is not None:
+        command.extend(["-p", "testgen_call_coverage", "--cov-context=test"])
+        environment.update(
+            COVERAGE_FILE="/out/.coverage",
+            TESTGEN_EVIDENCE_TEST_PATH=spec.test_paths[0],
+            TESTGEN_EVIDENCE_RUN=json.dumps({"run_id": spec.run_id, "version_number": spec.evidence_version}),
+        )
     return dict(
         image=settings.TESTGEN_SANDBOX_IMAGE,
         command=command,
@@ -287,6 +294,9 @@ for module in json.loads(sys.argv[1]):
             output = ""
         junit = _read_file(container, "/out/junit.xml")
         cov = _read_file(container, "/out/cov.json") if spec.with_coverage and spec.mode == RunMode.FULL else None
+        call_lines = None
+        if spec.mode == RunMode.FULL and spec.with_coverage and spec.evidence_version is not None:
+            call_lines = _read_file(container, "/out/integration-call-lines.json")
         oom_killed = False
         try:
             container.reload()
@@ -299,7 +309,8 @@ for module in json.loads(sys.argv[1]):
                     oom_killed, duration)
         return RunOutput(run_id=spec.run_id, started=True, exit_code=exit_code, timed_out=timed_out,
                          junit_xml=junit, cov_json=cov, output=output, duration_s=duration,
-                         options=dict(_limits(), timeout_s=spec.timeout_s), oom_killed=oom_killed)
+                         options=dict(_limits(), timeout_s=spec.timeout_s), oom_killed=oom_killed,
+                         call_lines_json=call_lines)
 
     def _clean(self, container, volumes):
         if container is not None:

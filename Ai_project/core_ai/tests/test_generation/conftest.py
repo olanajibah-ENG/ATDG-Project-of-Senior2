@@ -29,6 +29,14 @@ class LLMCalled(AssertionError):
 
 
 @pytest.fixture(autouse=True)
+def _unit_context_defaults():
+    from django.test import override_settings
+
+    with override_settings(TESTGEN_CONTEXT_MODE="graph", TESTGEN_UNIT_PROMPT="unit-v4"):
+        yield
+
+
+@pytest.fixture(autouse=True)
 def _no_real_llm(monkeypatch):
     from core_ai.ai_engine.llm_client import LLMClient
 

@@ -2,6 +2,7 @@ Django==4.2.14
 djangorestframework
 pymongo>=4.0
 celery[redis]
+PyMySQL[rsa]
 tree-sitter>=0.20.0,<0.21.0
 tree-sitter-languages>=1.6.0,<1.7.0
 tree-sitter-java

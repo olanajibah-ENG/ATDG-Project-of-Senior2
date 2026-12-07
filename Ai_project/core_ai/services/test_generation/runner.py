@@ -9,7 +9,7 @@ from datetime import timedelta
 from core_ai.services.test_generation import gate, planner
 from core_ai.services.test_generation.graphify import loader, merge, resolver
 from core_ai.services.test_generation.languages.python_adapter import is_python
-from core_ai.services.test_generation.statuses import RECORD_STATUSES, FileStatus, JobStage, JobStatus, Level, SkipReason
+from core_ai.services.test_generation.statuses import RECORD_STATUSES, FileStatus, JobStage, JobStatus, SkipReason
 
 
 @dataclass
@@ -107,13 +107,13 @@ def run_pass(job_id, repo, reader, request_analysis, now, max_wait_seconds=600,
             error={"code": "analysis_failed", "message": "No selected Python file could be analysed."},
         )
         done = True
-    elif job["levels"] == [Level.EDGE] and not plan["work_items_count"]:
+    elif not plan["work_items_count"]:
         from .coverage import unavailable
 
         fields.update(status=JobStatus.COMPLETED, stage=JobStage.PLANNED, error=None,
                       llm_requests=0, coverage=unavailable("no_ready_tests"))
         done = True
-    elif then_generate and (Level.UNIT in job["levels"] or Level.EDGE in job["levels"]) and plan["work_items_count"]:
+    elif then_generate:
         from core_ai.services.test_generation import generation
 
         job["plan"] = plan

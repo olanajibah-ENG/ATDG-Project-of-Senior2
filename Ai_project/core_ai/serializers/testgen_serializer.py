@@ -109,11 +109,17 @@ def coverage_response(job):
 
 def plan_response(job):
     plan = job["plan"]
-    return {
+    response = {
         "units": [{"id": u["id"], "file": u["file"], "kind": u["kind"]} for u in plan["units"]],
         "skipped": plan["skipped"],
         "work_items_count": plan["work_items_count"],
     }
+    if "integration_groups" in plan:
+        response["integration_groups"] = [
+            {key: group[key] for key in ("group_id", "entry_unit_id", "member_unit_ids")}
+            for group in plan["integration_groups"]
+        ]
+    return response
 
 
 # ── records ─────────────────────────────────────────────────────────────────
@@ -134,13 +140,14 @@ def _notice(record, version_number):
 
 
 def validate_record_filters(query):
-    from core_ai.services.test_generation.statuses import RECORD_STATUSES, Level
+    from core_ai.services.test_generation.statuses import RECORD_STATUSES, Level, RecordStatus
 
     filters = {}
     status = query.get("status")
     if status:
-        if status not in RECORD_STATUSES:
-            raise errors.validation_error("Unknown status.", {"status": status, "allowed": list(RECORD_STATUSES)})
+        allowed = (*RECORD_STATUSES, RecordStatus.CANCELLED)
+        if status not in allowed:
+            raise errors.validation_error("Unknown status.", {"status": status, "allowed": list(allowed)})
         filters["status"] = status
     level = query.get("level")
     if level:
@@ -153,7 +160,7 @@ def validate_record_filters(query):
 
 
 def _record_item(record):
-    return {
+    item = {
         "id": record["record_id"],
         "file": record["file"],
         "unit_id": record["unit_id"],
@@ -163,6 +170,10 @@ def _record_item(record):
         "test_path": record.get("test_path"),
         "executed": bool(record.get("executed")), "attempts_used": record.get("attempts_used", 0),
     }
+    if "group_id" in record:
+        for field in ("group_id", "entry_unit_id", "member_unit_ids", "covered_unit_ids"):
+            item[field] = record[field]
+    return item
 
 
 def records_response(records):

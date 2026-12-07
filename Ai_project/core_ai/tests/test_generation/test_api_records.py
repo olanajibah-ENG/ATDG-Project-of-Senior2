@@ -65,16 +65,22 @@ def job(repo, reader, records, attempts, make_project):
 def test_list_shape_and_total(job):
     response = _get(views.JobRecordsView, job)
     assert response.status_code == 200
-    assert response.data["total"] == len(response.data["items"]) == 20 + 7 + 20
+    assert response.data["total"] == len(response.data["items"]) == 20 + 7 + 3
     for item in response.data["items"]:
-        assert set(item) == {"id", "file", "unit_id", "level", "status", "reason_code", "test_path", "executed", "attempts_used"}
+        expected = {"id", "file", "unit_id", "level", "status", "reason_code", "test_path", "executed", "attempts_used"}
+        if item["level"] == "integration":
+            expected.update({"group_id", "entry_unit_id", "member_unit_ids", "covered_unit_ids"})
+            assert item["entry_unit_id"] == item["unit_id"] == item["member_unit_ids"][0]
+            assert item["covered_unit_ids"] == []
+        assert set(item) == expected
     assert "test_code" not in json.dumps(response.data)
 
 
 def test_list_filters(job):
     assert _get(views.JobRecordsView, job, query="?level=unit").data["total"] == 20
     assert _get(views.JobRecordsView, job, query="?level=edge").data["total"] == 7
-    assert _get(views.JobRecordsView, job, query="?path=shop/models.py").data["total"] == 12
+    assert _get(views.JobRecordsView, job, query="?path=shop/models.py").data["total"] == 6
+    assert _get(views.JobRecordsView, job, query="?level=integration").data["total"] == 3
     assert _get(views.JobRecordsView, job, query="?status=generated").data["total"] == 19
     failed = _get(views.JobRecordsView, job, query="?status=generation_failed").data
     assert [(i["unit_id"], i["reason_code"], i["test_path"]) for i in failed["items"]] == [
@@ -141,15 +147,39 @@ def test_record_routes_need_a_token_and_the_owner(job):
 
 # ── the job route after generation ───────────────────────────────────────────
 
+def test_legacy_integration_placeholder_remains_readable(repo, reader, records, attempts, make_project):
+    make_project({"game.py": "game.py", "shop/models.py": "shop/models.py"})
+    job = _start({"project_id": PROJECT_ID, "levels": ["unit", "edge"]})
+    _generate(job, repo, reader, records, attempts)
+    from core_ai.services.test_generation.records import new_record
+
+    stored = repo.get(job)
+    plan = stored["plan"]
+    progress = stored["progress"]
+    plan["work_items_count"] = 28
+    progress["total"] = 28
+    progress["by_status"]["pending"] = 8
+    repo.update(job, {"plan": plan, "progress": progress})
+    placeholder = new_record(job, plan["units"][0], "integration")
+    records.create_many([placeholder])
+
+    assert _get(views.JobPlanView, job).data["work_items_count"] == 28
+    progress = _get(views.JobDetailView, job).data["progress"]
+    assert (progress["total"], progress["by_status"]["pending"]) == (28, 8)
+    result = _get(views.JobRecordsView, job, query="?level=integration").data
+    assert result["total"] == 1
+    assert result["items"][0]["id"] == placeholder["record_id"]
+
+
 def test_job_status_after_generation(job):
     data = _get(views.JobDetailView, job).data
     assert (data["status"], data["stage"], data["error"]) == ("running", "sandbox_run", None)   # handed to S3
-    assert data["progress"]["total"] == 47 and data["progress"]["done"] == 20
+    assert data["progress"]["total"] == 30 and data["progress"]["done"] == 20
     by_status = data["progress"]["by_status"]
-    assert (by_status["generated"], by_status["generation_failed"], by_status["pending"], by_status["ready"]) == (19, 1, 27, 0)
+    assert (by_status["generated"], by_status["generation_failed"], by_status["pending"], by_status["ready"]) == (19, 1, 10, 0)
     files = {f["path"]: f for f in data["files"]}
     assert files["shop/models.py"]["status"] == "generated"
-    assert files["shop/models.py"]["levels"] == {"unit": "generated", "integration": "pending"}
+    assert files["shop/models.py"]["levels"] == {"unit": "generated"}
     assert files["game.py"]["status"] == "partial" and files["game.py"]["levels"]["unit"] == "partial"
 
 

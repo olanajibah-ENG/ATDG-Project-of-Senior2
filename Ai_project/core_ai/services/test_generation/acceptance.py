@@ -32,7 +32,8 @@ def _close_attempt(record_repo, record, run_id, outcome, cause=None):
         record_repo.update_attempt(record["record_id"], n, fields)
 
 
-def accept(record_repo, record, *, job, run_id, verdict, duration_s, contribution=None, now=None):
+def accept(record_repo, record, *, job, run_id, verdict, duration_s, contribution=None, now=None,
+           covered_unit_ids=()):
     if not verdict.acceptable:
         raise NotAcceptable(f"{record['record_id']}: verdict {verdict.status}/{verdict.reason} is not a pass")
     passed = sum(1 for t in verdict.tests if t["outcome"] == "passed")
@@ -49,10 +50,18 @@ def accept(record_repo, record, *, job, run_id, verdict, duration_s, contributio
         "repaired": used > 0,
         "attempt": used + 1,
     }
-    record_repo.accept_ready(record["record_id"], {
+    fields = {
         "reason_code": None, "reason_detail": None, "evidence": evidence,
         "coverage_contribution": contribution,
-    })
+    }
+    if record.get("group_id"):
+        covered = sorted(set(covered_unit_ids))
+        if (record["entry_unit_id"] not in covered or len(covered) < 2
+                or not set(covered).issubset(record["member_unit_ids"])):
+            raise NotAcceptable("integration requires call evidence for the entry and another group member")
+        evidence["call_lines_run_id"] = run_id
+        fields["covered_unit_ids"] = covered
+    record_repo.accept_ready(record["record_id"], fields)
     _close_attempt(record_repo, record, run_id, "ready")
     return evidence
 
@@ -61,9 +70,12 @@ def reject(record_repo, record, *, verdict, actor=Actor.RUN, run_id=None):
     """Record a run that did not pass (actor run), or a ready record that failed later (final_run, flaky)."""
     if verdict.status not in (RecordStatus.TEST_FAILED, RecordStatus.ENVIRONMENT_ERROR):
         raise ValueError(f"reject() needs a failure status, got {verdict.status}")
-    record_repo.transition(record["record_id"], verdict.status, actor, {
+    fields = {
         "reason_code": verdict.reason, "reason_detail": verdict.detail,
         "evidence": None, "coverage_contribution": None,
-    })
+    }
+    if record.get("group_id"):
+        fields["covered_unit_ids"] = []
+    record_repo.transition(record["record_id"], verdict.status, actor, fields)
     if actor == Actor.RUN:
         _close_attempt(record_repo, record, run_id, verdict.status, verdict.reason)

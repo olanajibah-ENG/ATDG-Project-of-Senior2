@@ -25,6 +25,23 @@ def test_new_record_shape():
     assert record["body_hash"] == "h1" and record["test_code"] is None and record["reused"] is False
 
 
+def test_group_record_redelivery_preserves_the_original_record():
+    repo = InMemoryRecordRepo()
+    group = {
+        **UNIT_A, "group_id": "group-key", "entry_unit_id": UNIT_A["id"],
+        "member_unit_ids": [UNIT_A["id"], UNIT_B["id"]],
+    }
+    original = new_record("job_1", group, "integration")
+    repeated = new_record("job_1", group, "integration")
+    other_job = new_record("job_2", group, "integration")
+    repo.create_many([original])
+    repo.create_many([repeated, other_job])
+
+    assert repeated["record_id"] == original["record_id"]
+    assert other_job["record_id"] != original["record_id"]
+    assert repo.list("job_1", level="integration") == [original]
+
+
 def test_list_and_filters():
     repo = _filled()
     assert len(repo.list("job_1")) == 4
