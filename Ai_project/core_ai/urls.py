@@ -52,6 +52,11 @@ from core_ai.views.frontend_test_views import (
 )
 
 # ── Test Generation Views (Feature 1) ────────────────────────────────
+from core_ai.views.coverage_history_views import (
+    CoverageCompareView,
+    CoverageHistoryView,
+    CoverageSnapshotDetailView,
+)
 from core_ai.views.testgen_views import (
     JobListView,
     JobDetailView,
@@ -135,6 +140,9 @@ urlpatterns = [
     path('tests/jobs/<str:job_id>/runs/<str:run_id>/',            JobSubsetRunDetailView.as_view(), name='test-job-subset-run-detail'),
     path('tests/jobs/<str:job_id>/cancel/',                      JobCancelView.as_view(),        name='test-job-cancel'),
 
+    path('tests/projects/<str:project_id>/coverage/history/', CoverageHistoryView.as_view(), name='coverage-history'),
+    path('tests/projects/<str:project_id>/coverage/compare/', CoverageCompareView.as_view(), name='coverage-compare'),
+    path('tests/projects/<str:project_id>/coverage/<str:snapshot_id>/', CoverageSnapshotDetailView.as_view(), name='coverage-snapshot-detail'),
     # ── Frontend UI Testing (F6) — Spec 01: API Foundation ─────────────────────
     path('tests/projects/<uuid:project_id>/frontend-runs/',                          CreateRunView.as_view(),   name='f6-create-run'),
     path('tests/projects/<uuid:project_id>/frontend-runs/',                          ListRunsView.as_view(),    name='f6-list-runs'),
