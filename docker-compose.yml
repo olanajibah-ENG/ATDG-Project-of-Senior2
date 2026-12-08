@@ -353,6 +353,97 @@ services:
     networks:
       - upm_network
 
+  # ── F6 Spec 03: start (service) ──────────────────────────────────────────
+  # F6 Spec 03 — f6_egress_proxy: custom asyncio CONNECT proxy (L3 ACL).
+  # Attached to f6_runner only; NOT on upm_network (FR-014, OQ-6).
+  f6_egress_proxy:
+    build: Ai_project/f6_egress_proxy/
+    container_name: f6_egress_proxy
+    restart: unless-stopped
+    labels:
+      atdg.f6: "1"
+    environment:
+      - F6_PROXY_LISTEN_PORT=${F6_PROXY_LISTEN_PORT:-3128}
+      - F6_PROXY_MAX_CONN=${F6_PROXY_MAX_CONN:-100}
+    networks:
+      - f6_runner
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; s=socket.create_connection(('localhost',3128),timeout=2); s.close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+  # ── F6 Spec 03: end (service) ────────────────────────────────────────────
+
+  # ── F6 Spec 04: start ────────────────────────────────────────────────────
+  # F6 Spec 04 — f6_socket_proxy: restricted Docker socket proxy on f6_control.
+  # Only CONTAINERS/VOLUMES/PING/INFO verbs are enabled; everything else denied.
+  f6_socket_proxy:
+    image: tecnativa/docker-socket-proxy:latest
+    container_name: f6_socket_proxy
+    restart: unless-stopped
+    labels:
+      atdg.f6: "1"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    environment:
+      - CONTAINERS=1
+      - VOLUMES=1
+      - PING=1
+      - INFO=1
+      - NETWORKS=0
+      - EXEC=0
+      - BUILD=0
+      # Spec 04 Gate C: the proxy denies all non-GET unless POST=1, and
+      # container start/kill need their dedicated allow flags. Required for
+      # the runner lifecycle (create/start/wait/kill/remove + volume create/remove).
+      - POST=1
+      - ALLOW_START=1
+      - ALLOW_RESTARTS=1
+    networks:
+      - f6_control
+
+  # F6 Spec 04 — f6_worker: sole F6 component that talks to Docker (via
+  # f6_socket_proxy). Consumes queue test_frontend on Redis DB 1. Attached to
+  # upm_network (Mongo/Redis) and f6_control (socket proxy); NOT f6_runner.
+  f6_worker:
+    build: ./Ai_project
+    container_name: f6_worker
+    restart: unless-stopped
+    labels:
+      atdg.f6: "1"
+    command: celery -A Ai_project.celery_app worker -Q test_frontend --concurrency 1 -n f6worker@%h -l INFO
+    volumes:
+      - ./Ai_project:/app
+    env_file:
+      - .env
+    environment:
+      - DJANGO_SETTINGS_MODULE=Ai_project.settings
+      - MONGO_HOST=mongodb
+      - MONGO_PORT=27017
+      - MONGO_DB_NAME=${MONGO_DB_NAME:-ai_mongodb_db}
+      - REDIS_HOST=ai_redis
+      - CELERY_BROKER_URL=redis://ai_redis:6379/1
+      - CELERY_RESULT_BACKEND=redis://ai_redis:6379/1
+      - DOCKER_HOST=tcp://f6_socket_proxy:2375
+      - F6_RUNNER_IMAGE=${F6_RUNNER_IMAGE:-atdg-f6-runner:1}
+      - F6_RUNNER_TIMEOUT_SECONDS=${F6_RUNNER_TIMEOUT_SECONDS:-180}
+      - F6_WORKER_RESULT_BACKEND=redis://ai_redis:6379/1
+      - F6_EGRESS_PROXY=http://f6_egress_proxy:3128
+    depends_on:
+      f6_socket_proxy:
+        condition: service_started
+      f6_egress_proxy:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      mongodb:
+        condition: service_healthy
+    networks:
+      - upm_network
+      - f6_control
+  # ── F6 Spec 04: end ──────────────────────────────────────────────────────
+
 volumes:
   mysql_data:
   mongodb_data:
@@ -361,3 +452,22 @@ volumes:
 networks:
   upm_network:
     driver: bridge
+
+# ── F6 Spec 03: start ──────────────────────────────────────────────────────
+# F6 Spec 03 — Egress proxy and container/network isolation.
+# All additions below are purely additive; no existing service, network, or
+# volume definition above this block is modified in any way.
+  f6_runner:
+    name: f6_runner
+    driver: bridge
+    internal: false
+    labels:
+      atdg.f6: "1"
+
+  f6_control:
+    name: f6_control
+    driver: bridge
+    internal: true
+    labels:
+      atdg.f6: "1"
+# ── F6 Spec 03: end ────────────────────────────────────────────────────────

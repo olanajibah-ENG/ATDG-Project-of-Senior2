@@ -1,0 +1,114 @@
+{
+  "info": {
+    "name": "F6 AI Scenario Assist (Spec 08)",
+    "description": "Advisory AI scenario suggestions. POST returns a 200 draft; execution is a separate POST to frontend-runs with mode=scenario. Requires {{base}}, {{token}}, {{project_id}}.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Suggest steps (happy path)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {"key": "Authorization", "value": "Bearer {{token}}"},
+          {"key": "Content-Type", "value": "application/json"}
+        ],
+        "url": "{{base}}/api/analysis/tests/projects/{{project_id}}/ai-scenario-suggestions/",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_url\": \"https://the-internet.herokuapp.com/login\",\n  \"goal\": \"Log in with username tomsmith, password from secret TEST_PASS, then verify the secure area\",\n  \"ownership_confirmed\": true,\n  \"secret_names\": [\"TEST_PASS\"],\n  \"context\": \"page\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Suggest steps (no context)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {"key": "Authorization", "value": "Bearer {{token}}"},
+          {"key": "Content-Type", "value": "application/json"}
+        ],
+        "url": "{{base}}/api/analysis/tests/projects/{{project_id}}/ai-scenario-suggestions/",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_url\": \"https://example.com\",\n  \"goal\": \"Open the homepage and take a screenshot\",\n  \"ownership_confirmed\": true\n}"
+        }
+      }
+    },
+    {
+      "name": "400 - missing ownership_confirmed",
+      "request": {
+        "method": "POST",
+        "header": [
+          {"key": "Authorization", "value": "Bearer {{token}}"},
+          {"key": "Content-Type", "value": "application/json"}
+        ],
+        "url": "{{base}}/api/analysis/tests/projects/{{project_id}}/ai-scenario-suggestions/",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_url\": \"https://example.com\",\n  \"goal\": \"do something\"\n}"
+        }
+      }
+    },
+    {
+      "name": "400 - unknown field (mode is not accepted)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {"key": "Authorization", "value": "Bearer {{token}}"},
+          {"key": "Content-Type", "value": "application/json"}
+        ],
+        "url": "{{base}}/api/analysis/tests/projects/{{project_id}}/ai-scenario-suggestions/",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_url\": \"https://example.com\",\n  \"goal\": \"g\",\n  \"ownership_confirmed\": true,\n  \"mode\": \"scenario\"\n}"
+        }
+      }
+    },
+    {
+      "name": "400 - invalid secret_names",
+      "request": {
+        "method": "POST",
+        "header": [
+          {"key": "Authorization", "value": "Bearer {{token}}"},
+          {"key": "Content-Type", "value": "application/json"}
+        ],
+        "url": "{{base}}/api/analysis/tests/projects/{{project_id}}/ai-scenario-suggestions/",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_url\": \"https://example.com\",\n  \"goal\": \"g\",\n  \"ownership_confirmed\": true,\n  \"secret_names\": [\"not a valid name!\"]\n}"
+        }
+      }
+    },
+    {
+      "name": "400 - SSRF blocked target",
+      "request": {
+        "method": "POST",
+        "header": [
+          {"key": "Authorization", "value": "Bearer {{token}}"},
+          {"key": "Content-Type", "value": "application/json"}
+        ],
+        "url": "{{base}}/api/analysis/tests/projects/{{project_id}}/ai-scenario-suggestions/",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_url\": \"http://localhost:8080/\",\n  \"goal\": \"g\",\n  \"ownership_confirmed\": true\n}"
+        }
+      }
+    },
+    {
+      "name": "Execute the draft (Spec 07 frontend-runs)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {"key": "Authorization", "value": "Bearer {{token}}"},
+          {"key": "Content-Type", "value": "application/json"}
+        ],
+        "url": "{{base}}/api/analysis/tests/projects/{{project_id}}/frontend-runs/",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_url\": \"https://the-internet.herokuapp.com/login\",\n  \"mode\": \"scenario\",\n  \"ownership_confirmed\": true,\n  \"allow_submit\": true,\n  \"secrets\": {\"TEST_PASS\": \"SuperSecretPassword!\"},\n  \"steps\": [\n    {\"action\": \"goto\", \"url\": \"/login\"},\n    {\"action\": \"fill\", \"target\": {\"css\": \"#username\"}, \"value\": \"tomsmith\"},\n    {\"action\": \"fill\", \"target\": {\"css\": \"#password\"}, \"value\": \"${secret:TEST_PASS}\"},\n    {\"action\": \"click\", \"target\": {\"css\": \"button[type=submit]\"}},\n    {\"action\": \"expect_url\", \"contains\": \"/secure\"},\n    {\"action\": \"screenshot\", \"name\": \"dashboard\"}\n  ]\n}"
+        }
+      }
+    }
+  ]
+}
