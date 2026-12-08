@@ -41,9 +41,10 @@ def build_plan(ready_files, skipped_files, levels, project_graph=None):
             if Level.EDGE in levels:
                 _, entry = python_adapter.find_entry(analysis, unit["id"])
                 hints, reason = edge_hints((entry or {}).get("body"))
-                if reason and levels == [Level.EDGE]:
+                if reason:
                     skipped.append({"path": path, "unit": unit["id"], "reason": reason})
-                    continue
+                    if levels == [Level.EDGE]:
+                        continue
                 unit["edge_hints"] = hints
             units.append(unit)
         skipped.extend(file_skips)

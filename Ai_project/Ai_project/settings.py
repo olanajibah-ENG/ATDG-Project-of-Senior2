@@ -285,6 +285,59 @@ CELERY_TASK_ROUTES = {'core_ai.testgen.sandbox_pass': {'queue': 'test_sandbox'}}
 
 CELERY_BEAT_SCHEDULER = 'django_celery_beat.schedulers:DatabaseScheduler'
 
+# ── F6: Frontend UI Testing (Spec 01: API Foundation) ───────────────────────
+F6_RATE_LIMIT_RUNS_PER_HOUR = int(os.environ.get('F6_RATE_LIMIT_RUNS_PER_HOUR', '10'))
+F6_REDIS_DB = int(os.environ.get('F6_REDIS_DB', '1'))
+F6_REDIS_PREFIX = os.environ.get('F6_REDIS_PREFIX', 'f6:')
+F6_RUNS_COLLECTION = os.environ.get('F6_RUNS_COLLECTION', 'frontend_runs')
+F6_AUDIT_COLLECTION = os.environ.get('F6_AUDIT_COLLECTION', 'frontend_audit')
+F6_SECRETS_COLLECTION = os.environ.get('F6_SECRETS_COLLECTION', 'frontend_secrets')
+F6_ARTIFACTS_COLLECTION = os.environ.get('F6_ARTIFACTS_COLLECTION', 'frontend_artifacts')
+
+# --- F6 Spec 03: egress proxy ---
+F6_EGRESS_PROXY_URL = os.environ.get('F6_EGRESS_PROXY', '')
+# ----------------------------------------
+
+# --- F6 Spec 04: executor worker ---
+F6_RUNNER_IMAGE = os.environ.get('F6_RUNNER_IMAGE', 'atdg-f6-runner:1')
+F6_RUNNER_TIMEOUT_SECONDS = int(os.environ.get('F6_RUNNER_TIMEOUT_SECONDS', '180'))
+F6_WORKER_BROKER_URL = os.environ.get('F6_WORKER_BROKER_URL', 'redis://localhost:6379/1')
+F6_WORKER_RESULT_BACKEND = os.environ.get('F6_WORKER_RESULT_BACKEND', 'redis://localhost:6379/1')
+if isinstance(CELERY_TASK_ROUTES, dict):
+    CELERY_TASK_ROUTES.update({'f6.run_smoke': {'queue': 'test_frontend'}})
+# ----------------------------------------
+
+# --- F6 Spec 06: hardening (rate limits, sweeper, retention) ---
+F6_ACTIVE_RUN_LIMIT = int(os.environ.get('F6_ACTIVE_RUN_LIMIT', '1'))
+F6_DAILY_RUN_LIMIT = int(os.environ.get('F6_DAILY_RUN_LIMIT', '20'))
+F6_RATE_LIMIT_HOST_RUNS_PER_HOUR = int(os.environ.get('F6_RATE_LIMIT_HOST_RUNS_PER_HOUR', '5'))
+F6_STUCK_RUN_MINUTES = int(os.environ.get('F6_STUCK_RUN_MINUTES', '10'))
+F6_SWEEP_INTERVAL_SECONDS = int(os.environ.get('F6_SWEEP_INTERVAL_SECONDS', '300'))
+F6_ARTIFACT_RETENTION_DAYS = int(os.environ.get('F6_ARTIFACT_RETENTION_DAYS', '30'))
+F6_RUN_RETENTION_DAYS = int(os.environ.get('F6_RUN_RETENTION_DAYS', '90'))
+F6_RETENTION_INTERVAL_SECONDS = int(os.environ.get('F6_RETENTION_INTERVAL_SECONDS', '86400'))
+# F6_RATE_LIMIT_RUNS_PER_HOUR (Spec 01) is superseded by the Spec 06
+# contract limits above; kept defined for backward compatibility.
+# ------------------------------------------------------------
+
+# --- F6 Spec 07: scenario mode (steps, secrets) ---
+F6_SECRETS_KEY = os.environ.get('F6_SECRETS_KEY', '')
+F6_SECRETS_TTL_SECONDS = int(os.environ.get('F6_SECRETS_TTL_SECONDS', '3600'))
+F6_SCENARIO_MAX_STEPS = int(os.environ.get('F6_SCENARIO_MAX_STEPS', '30'))
+F6_SCENARIO_STEP_TIMEOUT_MS = int(os.environ.get('F6_SCENARIO_STEP_TIMEOUT_MS', '10000'))
+F6_SECRETS_MAX_PER_RUN = int(os.environ.get('F6_SECRETS_MAX_PER_RUN', '20'))
+# ----------------------------------------
+
+# --- F6 Spec 08: AI scenario assist (advisory suggestions only) ---
+F6_AI_MODEL = os.environ.get('F6_AI_MODEL', '')
+F6_AI_MAX_OUTPUT_TOKENS = int(os.environ.get('F6_AI_MAX_OUTPUT_TOKENS', '3000'))
+F6_AI_DAILY_LIMIT = int(os.environ.get('F6_AI_DAILY_LIMIT', '20'))
+F6_AI_CONTEXT_MAX_CHARS = int(os.environ.get('F6_AI_CONTEXT_MAX_CHARS', '16000'))
+F6_AI_FETCH_TIMEOUT_SECONDS = int(os.environ.get('F6_AI_FETCH_TIMEOUT_SECONDS', '10'))
+F6_AI_MAX_CONTEXT_BYTES = int(os.environ.get('F6_AI_MAX_CONTEXT_BYTES', '524288'))
+# ------------------------------------------------------------
+
+
 
 LOGGING = {
     'version': 1,

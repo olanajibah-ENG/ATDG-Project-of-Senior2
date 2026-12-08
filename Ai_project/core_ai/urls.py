@@ -42,6 +42,15 @@ from core_ai.views.conflict_views import (
     ConflictHistoryView,
 )
 
+# ── Frontend UI Testing Views (F6) ─────────────────────────────────────
+from core_ai.views.frontend_test_views import (
+    AiScenarioSuggestView,
+    CreateRunView,
+    ListRunsView,
+    GetRunView,
+    GetArtifactView,
+)
+
 # ── Test Generation Views (Feature 1) ────────────────────────────────
 from core_ai.views.coverage_history_views import (
     CoverageCompareView,
@@ -134,4 +143,14 @@ urlpatterns = [
     path('tests/projects/<str:project_id>/coverage/history/', CoverageHistoryView.as_view(), name='coverage-history'),
     path('tests/projects/<str:project_id>/coverage/compare/', CoverageCompareView.as_view(), name='coverage-compare'),
     path('tests/projects/<str:project_id>/coverage/<str:snapshot_id>/', CoverageSnapshotDetailView.as_view(), name='coverage-snapshot-detail'),
+    # ── Frontend UI Testing (F6) — Spec 01: API Foundation ─────────────────────
+    path('tests/projects/<uuid:project_id>/frontend-runs/',                          CreateRunView.as_view(),   name='f6-create-run'),
+    path('tests/projects/<uuid:project_id>/frontend-runs/',                          ListRunsView.as_view(),    name='f6-list-runs'),
+    path('tests/projects/<uuid:project_id>/frontend-runs/<str:run_id>/',               GetRunView.as_view(),      name='f6-get-run'),
+    path('tests/projects/<uuid:project_id>/frontend-runs/<str:run_id>/artifacts/<str:artifact_id>/', GetArtifactView.as_view(), name='f6-get-artifact'),
+    path('tests/projects/<uuid:project_id>/frontend-runs',                           CreateRunView.as_view(),   name='f6-create-run-no-slash'),
+    path('tests/projects/<uuid:project_id>/frontend-runs',                           ListRunsView.as_view(),    name='f6-list-runs-no-slash'),
+
+    # ── Frontend UI Testing (F6) — Spec 08: AI Scenario Assist ────────────────────
+    path('tests/projects/<uuid:project_id>/ai-scenario-suggestions/',                AiScenarioSuggestView.as_view(), name='f6-ai-scenario-suggestions'),
 ]
