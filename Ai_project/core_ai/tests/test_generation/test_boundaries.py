@@ -29,11 +29,17 @@ GATEWAY_MODULES = ("core_ai.ai_engine.gateway", "core_ai.ai_engine.estimation", 
 SHARED_ALLOWED = ("core_ai.mongo_utils", "core_ai.celery_tasks.analyze_task", "core_ai.models.testgen",
                   "core_ai.authentication",
                   *GATEWAY_MODULES,
-                  "core_ai.services.project_versioning", PACKAGE)
+                  "core_ai.services.project_versioning", PACKAGE,
+                  "core_ai.services.frontend_testing.upm_access", "core_ai.services.frontend_testing.upm_access.py")  # F6 seam module
 ENTRY_FILES = {
     "core_ai/views/testgen_views.py",
     "core_ai/serializers/testgen_serializer.py",
     "core_ai/celery_tasks/testgen_tasks.py",
+    # F6 entry files
+    "core_ai/views/frontend_test_views.py",
+    "core_ai/serializers/frontend_test_serializer.py",
+    "core_ai/celery_tasks/frontend_tasks.py",
+    "core_ai/services/frontend_testing/upm_access.py",
 }
 
 

@@ -15,20 +15,28 @@ from urllib.parse import urlparse
 
 try:
     from .guard import GuardError, validate_url
-    from .modes.smoke import run_smoke
+    from .modes import MODES
 except ImportError:
     from guard import GuardError, validate_url
-    from modes.smoke import run_smoke
+    from modes import MODES
 
 
 VIEWPORTS = (
     {"name": "desktop", "width": 1280, "height": 800, "mobile": False},
     {"name": "mobile", "width": 375, "height": 667, "mobile": True},
 )
+SCENARIO_ACTIONS = frozenset({
+    "goto", "click", "fill", "select", "check", "press", "wait_for",
+    "expect_visible", "expect_text", "expect_url", "screenshot",
+})
 ALLOWED_FIELDS = {
     "schema", "run_id", "mode", "target_url", "crawl_depth", "max_pages",
     "viewports", "timeouts", "user_agent",
+    # Spec 07 scenario fields
+    "steps", "allow_submit", "step_timeout_ms",
 }
+SMOKE_ONLY_FIELDS = {"crawl_depth", "max_pages"}
+SCENARIO_ONLY_FIELDS = {"steps", "allow_submit"}
 
 
 def utc_now() -> str:
@@ -115,8 +123,12 @@ def decode_spec() -> dict:
 
     if spec.get("schema") != 1:
         raise GuardError("Run spec schema must be 1.", {"field": "schema"})
-    if spec.get("mode") != "smoke":
-        raise GuardError("Only smoke mode is supported in Spec 02.", {"field": "mode"})
+    mode = spec.get("mode", "smoke")
+    if mode not in MODES:
+        raise GuardError(
+            f"Unsupported mode {mode!r}; expected one of {sorted(MODES)}.",
+            {"field": "mode"},
+        )
 
     run_id = spec.get("run_id")
     if not isinstance(run_id, str):
@@ -124,49 +136,104 @@ def decode_spec() -> dict:
 
     target = validate_url(spec.get("target_url"))
 
-    depth = spec.get("crawl_depth")
-    if depth not in (0, 1):
-        raise GuardError("crawl_depth must be 0 or 1.", {"field": "crawl_depth"})
+    # Mode-field matrix (Spec 07): smoke-only vs scenario-only fields.
+    if mode == "scenario":
+        bad = SMOKE_ONLY_FIELDS & set(spec)
+        if bad:
+            raise GuardError(
+                f"Fields {sorted(bad)} are smoke-only.", {"field": sorted(bad)[0]})
+        if "steps" not in spec:
+            raise GuardError("scenario mode requires steps.", {"field": "steps"})
+        steps = spec["steps"]
+        if not isinstance(steps, list) or not 1 <= len(steps) <= 30:
+            raise GuardError("steps must contain 1 through 30 entries.", {"field": "steps"})
+        for i, step in enumerate(steps):
+            if not isinstance(step, dict) or step.get("action") not in SCENARIO_ACTIONS:
+                raise GuardError(
+                    f"steps[{i}] has a missing or unknown action.",
+                    {"field": f"steps[{i}].action"})
+        allow_submit = spec.get("allow_submit", False)
+        if not isinstance(allow_submit, bool):
+            raise GuardError("allow_submit must be a boolean.", {"field": "allow_submit"})
+    else:
+        bad = SCENARIO_ONLY_FIELDS & set(spec)
+        if bad:
+            raise GuardError(
+                f"Fields {sorted(bad)} require mode 'scenario'.",
+                {"field": sorted(bad)[0]})
+        depth = spec.get("crawl_depth")
+        if depth not in (0, 1):
+            raise GuardError("crawl_depth must be 0 or 1.", {"field": "crawl_depth"})
 
-    max_pages = spec.get("max_pages", 10)
-    if not isinstance(max_pages, int) or isinstance(max_pages, bool) or not 1 <= max_pages <= 10:
-        raise GuardError("max_pages must be an integer from 1 through 10.", {"field": "max_pages"})
+        max_pages = spec.get("max_pages", 10)
+        if not isinstance(max_pages, int) or isinstance(max_pages, bool) or not 1 <= max_pages <= 10:
+            raise GuardError("max_pages must be an integer from 1 through 10.", {"field": "max_pages"})
 
     viewports = spec.get("viewports")
-    if viewports is None:
+    if mode == "scenario":
+        # Spec 07: non-empty subset of the two Spec 02 viewports.
+        if viewports is None:
+            viewports = [dict(VIEWPORTS[0])]
+        elif (not isinstance(viewports, list) or not viewports
+              or any(not isinstance(v, dict) or v.get("name") not in ("desktop", "mobile")
+                     for v in viewports)):
+            raise GuardError(
+                "scenario viewports must be a non-empty subset of desktop/mobile.",
+                {"field": "viewports"})
+        else:
+            names = [v["name"] for v in viewports]
+            if len(set(names)) != len(names):
+                raise GuardError("scenario viewports must not contain duplicates.",
+                                 {"field": "viewports"})
+            by_name = {v["name"]: dict(v) for v in VIEWPORTS}
+            viewports = [by_name[n] for n in names]
+    elif viewports is None:
         viewports = [dict(v) for v in VIEWPORTS]
     elif not isinstance(viewports, list) or viewports != [dict(v) for v in VIEWPORTS]:
         raise GuardError("viewports must be omitted or exactly the desktop/mobile Spec 02 viewports.", {"field": "viewports"})
 
     timeouts = spec.get("timeouts")
     if timeouts is None:
-        timeouts = {"navigation_ms": 30000, "total_ms": 150000}
+        timeouts = {"navigation_ms": 30000, "total_ms": 180000}
     if not isinstance(timeouts, dict) or set(timeouts) - {"navigation_ms", "total_ms"}:
         raise GuardError("timeouts contains unknown or invalid fields.", {"field": "timeouts"})
     navigation_ms = timeouts.get("navigation_ms", 30000)
-    total_ms = timeouts.get("total_ms", 150000)
+    total_ms = timeouts.get("total_ms", 180000)
     if not isinstance(navigation_ms, int) or isinstance(navigation_ms, bool) or navigation_ms < 1:
         raise GuardError("navigation_ms must be a positive integer.", {"field": "timeouts.navigation_ms"})
     if not isinstance(total_ms, int) or isinstance(total_ms, bool) or total_ms < 1:
         raise GuardError("total_ms must be a positive integer.", {"field": "timeouts.total_ms"})
     navigation_ms = min(navigation_ms, 30000)
-    total_ms = min(total_ms, 150000)
+    total_ms = min(total_ms, 240000)
 
     user_agent = spec.get("user_agent", "ATDG-FrontendTester/1.0")
     if not isinstance(user_agent, str) or "\n" in user_agent or "\r" in user_agent:
         raise GuardError("user_agent must be a single-line string.", {"field": "user_agent"})
 
-    return {
+    out = {
         "schema": 1,
         "run_id": run_id,
-        "mode": "smoke",
+        "mode": mode,
         "target_url": target["url"],
-        "crawl_depth": depth,
-        "max_pages": max_pages,
         "viewports": viewports,
         "timeouts": {"navigation_ms": navigation_ms, "total_ms": total_ms},
         "user_agent": user_agent,
     }
+    if mode == "scenario":
+        out["steps"] = spec["steps"]
+        out["allow_submit"] = spec.get("allow_submit", False)
+        step_timeout_ms = spec.get("step_timeout_ms")
+        if step_timeout_ms is not None:
+            if not isinstance(step_timeout_ms, int) or isinstance(step_timeout_ms, bool) \
+                    or not 1000 <= step_timeout_ms <= 30000:
+                raise GuardError(
+                    "step_timeout_ms must be an integer from 1000 through 30000.",
+                    {"field": "step_timeout_ms"})
+            out["step_timeout_ms"] = step_timeout_ms
+    else:
+        out["crawl_depth"] = depth
+        out["max_pages"] = max_pages
+    return out
 
 
 def main() -> int:
@@ -179,7 +246,7 @@ def main() -> int:
         print(str(exc), file=sys.stderr)
         write_result(out_dir, {
             "schema": 1,
-            "mode": "smoke",
+            "mode": "unknown",
             "blocked": False,
             "error": result_error("invalid_run_spec", exc.message, exc.details),
             "started_at": started,
@@ -203,7 +270,7 @@ def main() -> int:
             print(str(exc), file=sys.stderr)
             write_result(out_dir, {
                 "schema": 1,
-                "mode": "smoke",
+                "mode": "unknown",
                 "blocked": False,
                 "error": result_error(_code, exc.message, exc.details),
                 "started_at": started,
@@ -230,12 +297,12 @@ def main() -> int:
                 ],
             )
 
-            smoke_result = run_smoke(browser, spec, out_dir)
+            mode_result = MODES[spec["mode"]](browser, spec, out_dir)
             browser.close()
     except Exception as exc:
         write_result(out_dir, {
             "schema": 1,
-            "mode": "smoke",
+            "mode": spec.get("mode", "unknown") if isinstance(spec, dict) else "unknown",
             "blocked": False,
             "error": result_error("runner_internal_error", "Runner failed unexpectedly.", {"exception": exc.__class__.__name__}),
             "started_at": started,
@@ -247,20 +314,21 @@ def main() -> int:
         print(str(exc), file=sys.stderr)
         return 70
 
-    root_error = smoke_result.pop("root_error", None)
-    blocked = smoke_result.pop("blocked", False)
+    root_error = mode_result.pop("root_error", None)
+    blocked = mode_result.pop("blocked", False)
+    run_mode = spec.get("mode", "smoke")
 
     if blocked:
         payload = {
             "schema": 1,
-            "mode": "smoke",
+            "mode": run_mode,
             "blocked": True,
             "error": result_error("blocked_by_guard", "Browser navigation was blocked by the L2 guard."),
             "started_at": started,
             "finished_at": utc_now(),
-            "pages": smoke_result["pages"],
-            "steps": [],
-            "traces": smoke_result["traces"],
+            "pages": mode_result.get("pages") or [],
+            "steps": mode_result.get("steps") or [],
+            "traces": mode_result.get("traces") or {},
         }
         write_result(out_dir, payload)
         return 3
@@ -272,28 +340,28 @@ def main() -> int:
             return_code = 4
         payload = {
             "schema": 1,
-            "mode": "smoke",
+            "mode": run_mode,
             "blocked": False,
             "error": result_error(root_error["code"], root_error["message"], root_error.get("details")),
             "started_at": started,
             "finished_at": utc_now(),
-            "pages": smoke_result["pages"],
-            "steps": [],
-            "traces": smoke_result["traces"],
+            "pages": mode_result.get("pages") or [],
+            "steps": mode_result.get("steps") or [],
+            "traces": mode_result.get("traces") or {},
         }
         write_result(out_dir, payload)
         return return_code
 
     payload = {
         "schema": 1,
-        "mode": "smoke",
+        "mode": run_mode,
         "blocked": False,
         "error": None,
         "started_at": started,
         "finished_at": utc_now(),
-        "pages": smoke_result["pages"],
-        "steps": [],
-        "traces": smoke_result["traces"],
+        "pages": mode_result.get("pages") or [],
+        "steps": mode_result.get("steps") or [],
+        "traces": mode_result.get("traces") or {},
     }
     if not write_result(out_dir, payload):
         print("Unable to write /out/result.json", file=sys.stderr)

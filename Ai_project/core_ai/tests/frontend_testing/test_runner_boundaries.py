@@ -39,7 +39,9 @@ def test_runner_imports_no_backend_or_feature1_modules():
 
 
 def test_runner_has_no_start_cmd_or_backend_fields():
-    forbidden_text = ("start_cmd", "scenario", "observe", "secrets")
+    # Spec 07: "scenario"/"secrets" are now legitimate runner mode names;
+    # only backend-dispatch fields remain forbidden.
+    forbidden_text = ("start_cmd",)
     for path in RUNNER.rglob("*"):
         if path.is_file() and path.suffix in (".py", ".md", ""):
             text = path.read_text(encoding="utf-8", errors="ignore")

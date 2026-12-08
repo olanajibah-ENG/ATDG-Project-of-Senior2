@@ -1,5 +1,8 @@
 """
-Unit tests for F6 rate limiter.
+Unit tests for F6 rate limiter (Spec 06 contract).
+
+Limits: 1 active run/user (Mongo), 20 runs/day/user (Redis f6:day:*),
+5 runs/hour/target-host (Redis f6:host:*). Fail closed → 503.
 """
 
 import pytest
@@ -7,85 +10,124 @@ from unittest.mock import Mock, patch
 from redis.exceptions import RedisError
 
 from core_ai.services.frontend_testing.rate_limiter import RateLimiter
-from core_ai.services.frontend_testing.errors import ApiError, rate_limited, service_unavailable
+from core_ai.services.frontend_testing.errors import ApiError
+from core_ai.repository.frontend_run_repo import InMemoryFrontendRunRepo
+
+TARGET = "https://example.com/page"
 
 
-@pytest.fixture
-def rate_limiter():
-    """Fixture for RateLimiter."""
-    return RateLimiter()
+def _limiter(active=0, redis=None, **kw):
+    repo = InMemoryFrontendRunRepo()
+    for _ in range(active):
+        repo.create({
+            "user_id": "user123", "project_id": "p", "status": "queued",
+        })
+    return RateLimiter(redis_client=redis, repo=repo, **kw)
 
 
-def test_rate_limit_first_request(rate_limiter):
-    """Test first request increments counter and sets TTL."""
-    with patch.object(rate_limiter, '_get_redis') as mock_redis:
-        mock_client = Mock()
-        mock_client.incr.return_value = 1
-        mock_client.expire.return_value = True
-        mock_client.ttl.return_value = 3600
-        mock_redis.return_value = mock_client
-
-        # Should not raise
-        rate_limiter.check_rate_limit("user123", "project-uuid")
-
-        mock_client.incr.assert_called_once()
-        mock_client.expire.assert_called_once()
+def _redis_mock(day=1, host=1, ttl=3600):
+    client = Mock()
+    client.incr.side_effect = [day, host]
+    client.expire.return_value = True
+    client.ttl.return_value = ttl
+    return client
 
 
-def test_rate_limit_within_limit(rate_limiter):
-    """Test requests within limit are allowed."""
-    with patch.object(rate_limiter, '_get_redis') as mock_redis:
-        mock_client = Mock()
-        mock_client.incr.return_value = 5  # Below default limit of 10
-        mock_client.ttl.return_value = 3600
-        mock_redis.return_value = mock_client
+# ── Active-run limit (Mongo) ────────────────────────────────────────────────
 
-        # Should not raise
-        rate_limiter.check_rate_limit("user123", "project-uuid")
-
-
-def test_rate_limit_exceeded(rate_limiter):
-    """Test requests exceeding limit raise rate_limited error."""
-    with patch.object(rate_limiter, '_get_redis') as mock_redis:
-        mock_client = Mock()
-        mock_client.incr.return_value = 11  # Above default limit of 10
-        mock_client.ttl.return_value = 3600
-        mock_redis.return_value = mock_client
-
-        with pytest.raises(ApiError) as exc_info:
-            rate_limiter.check_rate_limit("user123", "project-uuid")
-
-        assert exc_info.value.code == "rate_limited"
-        assert exc_info.value.details["limit"] == 10
-        assert exc_info.value.details["remaining"] == 0
-        assert exc_info.value.details["reset_at"] == 3600
-        assert exc_info.value.details["retry_after_seconds"] == 3600
-        response = exc_info.value.to_response(429)
-        assert response["Retry-After"] == "3600"
+def test_active_run_blocks_second():
+    limiter = _limiter(active=1)
+    with pytest.raises(ApiError) as exc:
+        limiter.check_rate_limit("user123", "proj", TARGET)
+    assert exc.value.code == "rate_limited"
+    assert exc.value.details["limit"] == "1 active run"
+    assert exc.value.details["retry_after_seconds"] == 60
+    resp = exc.value.to_response(429)
+    assert resp["Retry-After"] == "60"
 
 
-def test_rate_limit_redis_error(rate_limiter):
-    """Test Redis errors raise service_unavailable (fail closed)."""
-    with patch.object(rate_limiter, '_get_redis') as mock_redis:
-        mock_redis.side_effect = RedisError("Connection failed")
-
-        with pytest.raises(ApiError) as exc_info:
-            rate_limiter.check_rate_limit("user123", "project-uuid")
-
-        assert exc_info.value.code == "service_unavailable"
+def test_active_count_only_for_same_user():
+    limiter = _limiter(active=1)
+    # different user has no active runs -> passes mongo check
+    with patch.object(limiter, "_get_redis", return_value=_redis_mock()):
+        limiter.check_rate_limit("other_user", "proj", TARGET)
 
 
-def test_rate_limit_key_format(rate_limiter):
-    """Test that rate limit key uses correct format."""
-    with patch.object(rate_limiter, '_get_redis') as mock_redis:
-        mock_client = Mock()
-        mock_client.incr.return_value = 1
-        mock_client.expire.return_value = True
-        mock_redis.return_value = mock_client
+def test_active_run_mongo_failure_fails_closed():
+    limiter = _limiter()
+    limiter._repo = Mock()
+    limiter._repo.count_active.side_effect = RuntimeError("mongo down")
+    with pytest.raises(ApiError) as exc:
+        limiter.check_rate_limit("user123", "proj", TARGET)
+    assert exc.value.code == "service_unavailable"
 
-        rate_limiter.check_rate_limit("user123", "project-uuid")
 
-        # Check the key format
-        call_args = mock_client.incr.call_args
-        key = call_args[0][0]
-        assert key == "f6:rate_limit:user123:project-uuid"
+# ── Daily + per-host caps (Redis) ───────────────────────────────────────────
+
+def test_first_request_increments_both_counters():
+    limiter = _limiter()
+    client = _redis_mock()
+    with patch.object(limiter, "_get_redis", return_value=client):
+        limiter.check_rate_limit("user123", "proj", TARGET)
+    assert client.incr.call_count == 2
+    keys = [c.args[0] for c in client.incr.call_args_list]
+    assert keys == ["f6:day:user123", "f6:host:example.com"]
+    assert client.expire.call_count == 2
+
+
+def test_within_limits_passes():
+    limiter = _limiter()
+    with patch.object(limiter, "_get_redis", return_value=_redis_mock(day=20, host=5)):
+        limiter.check_rate_limit("user123", "proj", TARGET)
+
+
+def test_daily_cap_exceeded():
+    limiter = _limiter()
+    with patch.object(limiter, "_get_redis", return_value=_redis_mock(day=21, host=1, ttl=4000)):
+        with pytest.raises(ApiError) as exc:
+            limiter.check_rate_limit("user123", "proj", TARGET)
+    assert exc.value.code == "rate_limited"
+    assert "20 runs per day" in str(exc.value.details["limit"])
+    assert exc.value.details["retry_after_seconds"] == 4000
+
+
+def test_host_cap_exceeded():
+    limiter = _limiter()
+    with patch.object(limiter, "_get_redis", return_value=_redis_mock(day=1, host=6, ttl=120)):
+        with pytest.raises(ApiError) as exc:
+            limiter.check_rate_limit("user123", "proj", TARGET)
+    assert exc.value.code == "rate_limited"
+    assert "per hour per host" in str(exc.value.details["limit"])
+    assert exc.value.details["retry_after_seconds"] == 120
+
+
+def test_host_normalization_strips_port_and_case():
+    assert RateLimiter.target_host("HTTPS://Example.COM:443/x") == "example.com"
+    assert RateLimiter.target_host("https://user:pw@example.com:8443/") == "example.com"
+
+
+def test_redis_failure_fails_closed():
+    limiter = _limiter()
+    with patch.object(limiter, "_get_redis", side_effect=RedisError("down")):
+        with pytest.raises(ApiError) as exc:
+            limiter.check_rate_limit("user123", "proj", TARGET)
+    assert exc.value.code == "service_unavailable"
+
+
+def test_decrement_counters_compensates():
+    limiter = _limiter()
+    client = Mock()
+    client.decr.side_effect = [0, -1]
+    client.delete.return_value = True
+    with patch.object(limiter, "_get_redis", return_value=client):
+        limiter.decrement_counters("user123", TARGET)
+    keys = [c.args[0] for c in client.decr.call_args_list]
+    assert keys == ["f6:day:user123", "f6:host:example.com"]
+    client.delete.assert_called_once_with("f6:host:example.com")
+
+
+def test_legacy_hourly_setting_ignored():
+    """F6_RATE_LIMIT_RUNS_PER_HOUR no longer drives behavior."""
+    limiter = _limiter()
+    with patch.object(limiter, "_get_redis", return_value=_redis_mock(day=15, host=2)):
+        limiter.check_rate_limit("user123", "proj", TARGET)  # > old 10/hr? no—day key separate

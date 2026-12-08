@@ -4,8 +4,8 @@ Unit tests for the F6 run repository pattern.
 
 import pytest
 
-from core_ai.services.frontend_testing.models import new_run_id
-from core_ai.services.frontend_testing.repo import InMemoryFrontendRunRepo, set_run_repo, get_run_repo
+from core_ai.models.frontend_testing import new_run_id
+from core_ai.repository.frontend_run_repo import InMemoryFrontendRunRepo, set_run_repo, get_run_repo
 
 
 @pytest.fixture
