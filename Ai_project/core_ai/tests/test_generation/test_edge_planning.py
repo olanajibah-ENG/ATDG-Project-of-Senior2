@@ -1,7 +1,7 @@
 import pytest
 
 from core_ai.services.test_generation.languages.python_hints import edge_hints
-from core_ai.services.test_generation.planner import build_plan
+from core_ai.services.test_generation.planner import build_plan, work_items
 from core_ai.services.test_generation.runner import run_pass
 from .test_generation import NOW, start
 
@@ -49,6 +49,34 @@ def test_edge_plan_skip_precedence():
     }
     mixed, _ = build_plan([("demo.py", analysis)], [], ["unit", "edge"])
     assert "demo.py::plain" in [u["id"] for u in mixed["units"]]
+
+
+def test_mixed_plan_keeps_unit_work_and_stores_edge_skip_internally():
+    analysis = {"class_diagram_data": {"module_functions": [
+        {"name": "plain", "body": "return value"},
+    ]}}
+    levels = ["unit", "edge"]
+    plan, _ = build_plan([("demo.py", analysis)], [], levels)
+
+    assert [(unit["id"], level) for unit, level in work_items(plan, levels)] == [
+        ("demo.py::plain", "unit"),
+    ]
+    assert plan["skipped"] == []
+    assert plan["level_skips"] == [{
+        "level": "edge", "path": "demo.py", "unit": "demo.py::plain", "reason": "no_edge_conditions",
+    }]
+
+
+def test_edge_only_plan_counts_unit_without_edge_work_as_skipped():
+    analysis = {"class_diagram_data": {"module_functions": [
+        {"name": "plain", "body": "return value"},
+    ]}}
+    plan, _ = build_plan([("demo.py", analysis)], [], ["edge"])
+
+    assert plan["units"] == []
+    assert plan["work_items_count"] == 0
+    assert plan["skipped"] == [{"path": "demo.py", "unit": "demo.py::plain", "reason": "no_edge_conditions"}]
+    assert plan["level_skips"] == []
 
 
 @pytest.mark.parametrize("level,count,done", [("edge", 7, False), ("integration", 3, False)])

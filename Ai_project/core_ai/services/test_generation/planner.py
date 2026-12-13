@@ -26,6 +26,7 @@ def build_plan(ready_files, skipped_files, levels, project_graph=None):
     → ({units, skipped, work_items_count}, no_unit_paths)
     """
     units, skipped, no_unit_paths = [], [], []
+    edge_skips = []
     for entry in sorted(skipped_files, key=lambda s: s["path"]):
         skipped.append({"path": entry["path"], "reason": entry["reason"]})
 
@@ -42,17 +43,30 @@ def build_plan(ready_files, skipped_files, levels, project_graph=None):
                 _, entry = python_adapter.find_entry(analysis, unit["id"])
                 hints, reason = edge_hints((entry or {}).get("body"))
                 if reason:
-                    skipped.append({"path": path, "unit": unit["id"], "reason": reason})
+                    skip = {"path": path, "unit": unit["id"], "reason": reason}
                     if levels == [Level.EDGE]:
+                        skipped.append(skip)
                         continue
+                    edge_skips.append(skip)
                 unit["edge_hints"] = hints
             units.append(unit)
         skipped.extend(file_skips)
 
-    groups = []
+    groups, integration_skips = [], []
     if Level.INTEGRATION in levels and project_graph:
         groups, integration_skips = plan_groups(project_graph, units, dict(ready_files))
         skipped.extend(integration_skips)
-    plan = {"units": units, "skipped": skipped, "integration_groups": groups}
-    plan["work_items_count"] = sum(1 for _ in work_items(plan, levels))
+
+    plan = {"units": units, "skipped": skipped, "integration_groups": groups, "level_skips": []}
+    items = list(work_items(plan, levels))
+    planned_units = {unit["id"] for unit, _ in items}
+    skipped_units = {skip["unit"] for skip in skipped if "unit" in skip}
+    for skip in edge_skips:
+        unit_id = skip["unit"]
+        if unit_id in planned_units or unit_id in skipped_units:
+            plan["level_skips"].append({"level": Level.EDGE, **skip})
+        else:
+            skipped.append(skip)
+            skipped_units.add(unit_id)
+    plan["work_items_count"] = len(items)
     return plan, no_unit_paths
