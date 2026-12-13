@@ -27,7 +27,7 @@ OTHER_FEATURES = ("core_ai.ai_engine", "core_ai.services.conflict_detection",
                   "core_ai.services.evaluation_prompt", "core_ai.services.preprocessing")
 GATEWAY_MODULES = ("core_ai.ai_engine.gateway", "core_ai.ai_engine.estimation", "core_ai.ai_engine.errors")
 SHARED_ALLOWED = ("core_ai.mongo_utils", "core_ai.celery_tasks.analyze_task", "core_ai.models.testgen",
-                  "core_ai.authentication",
+                  "core_ai.authentication", "core_ai.api_errors", "core_ai.services.upm_project_access",
                   *GATEWAY_MODULES,
                   "core_ai.services.project_versioning", PACKAGE)
 ENTRY_FILES = {

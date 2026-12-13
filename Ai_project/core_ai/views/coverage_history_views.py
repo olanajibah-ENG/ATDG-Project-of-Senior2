@@ -10,18 +10,19 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from core_ai import api_errors as errors
 from core_ai.authentication import UpmJWTAuthentication
 from core_ai.services.coverage_history.coverage_repository import CoverageRepository
-from core_ai.services.coverage_history.membership import (
+from core_ai.services.upm_project_access import (
     MembershipUnavailable,
     ProjectMembershipVerifier,
     UpmProjectMembershipVerifier,
+    get_project_access,
 )
-from core_ai.services.test_generation import errors, project_access
 
 
 def get_membership_verifier() -> ProjectMembershipVerifier:
-    return UpmProjectMembershipVerifier(project_access.get_project_access().status_of)
+    return UpmProjectMembershipVerifier(get_project_access().status_of)
 
 
 def _read_bound(params, name):

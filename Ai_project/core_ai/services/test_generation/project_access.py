@@ -14,47 +14,15 @@ Nothing is stored here: UPM stays the only source of who owns what.
 """
 import logging
 
-from django.conf import settings
-
 from core_ai.services.test_generation import errors
+from core_ai.services.upm_project_access import (
+    TIMEOUT_SECONDS,
+    UpmProjectAccess,
+    get_project_access,
+    set_project_access,
+)
 
 logger = logging.getLogger(__name__)
-
-TIMEOUT_SECONDS = 5
-
-
-class UpmProjectAccess:
-    def __init__(self, base_url=None, timeout=TIMEOUT_SECONDS):
-        self.base_url = (base_url or getattr(settings, "UPM_INTERNAL_URL", "http://web:8000")).rstrip("/")
-        self.timeout = timeout
-
-    def status_of(self, project_id, token):
-        """HTTP status UPM gives this token for this project, or None when UPM does not answer."""
-        import requests
-
-        url = f"{self.base_url}/api/upm/projects/{project_id}/"
-        try:
-            response = requests.get(url, headers={"Authorization": f"Bearer {token}"}, timeout=self.timeout)
-        except requests.RequestException as exc:
-            logger.warning("[TESTS] UPM did not answer the project check: %s", exc)
-            return None
-        return response.status_code
-
-
-_access = None
-
-
-def get_project_access():
-    global _access
-    if _access is None:
-        _access = UpmProjectAccess()
-    return _access
-
-
-def set_project_access(access):
-    """For tests: put a fake in place (None puts the real one back on next use)."""
-    global _access
-    _access = access
 
 
 def ensure_can_use_project(project_id, token):
