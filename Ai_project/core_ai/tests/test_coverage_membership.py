@@ -7,7 +7,7 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.backends import TokenBackend
 
 from core_ai.services.coverage_history.coverage_repository import CoverageRepository
-from core_ai.services.test_generation.project_access import get_project_access
+from core_ai.services.upm_project_access import get_project_access
 
 
 _SIGNING_KEY = "coverage-membership-test-signing-key"
