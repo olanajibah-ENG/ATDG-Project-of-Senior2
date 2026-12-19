@@ -364,6 +364,7 @@ CELERY_BEAT_SCHEDULE = {
     "f4-outbox": {"task": "affected_tasks.dispatch_outbox", "schedule": 30.0, "options": {"queue": "uploads"}},
 }
 F4_BASELINE_MAX_ANCESTORS = _f4_positive_int("F4_BASELINE_MAX_ANCESTORS", 100)
+F4_MAX_SOURCE_FILE_BYTES = _f4_positive_int("F4_MAX_SOURCE_FILE_BYTES", 2 * 1024 * 1024)
 F4_NOTIFICATION_TOKEN = os.environ.get("F4_NOTIFICATION_TOKEN", "")
 CELERY_BEAT_SCHEDULE["f4-notifications"] = {"task": "affected_tasks.dispatch_notifications", "schedule": 60.0, "options": {"queue": "uploads"}}
 CELERY_BROKER_CONNECTION_TIMEOUT = 5

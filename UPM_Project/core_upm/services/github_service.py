@@ -10,6 +10,7 @@ github_service.py  ← تعديل: إصلاح _parse_repo_url
 import logging
 import base64
 import os
+from pathlib import PurePosixPath
 from typing import List, Tuple, Optional
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
@@ -64,6 +65,11 @@ IGNORED_EXTENSIONS = (
 )
 
 MAX_FILE_SIZE = 500 * 1024  # 500 KB
+
+# The internal AI source endpoint stores these code files and Python support files.
+# Keep this scope aligned with core_ai.views.folder_upload.SUPPORTED_EXTENSIONS.
+F4_SOURCE_EXTENSIONS = frozenset({'.py', '.js', '.ts', '.tsx', '.java', '.cs', '.cpp', '.c',
+                                  '.go', '.rb', '.php', '.kt', '.rs'})
 
 
 class GitHubService:
@@ -319,9 +325,19 @@ class GitHubService:
         from django.conf import settings
         return settings.F4_GITHUB_API_URL.rstrip("/")
 
+    def _should_include_f4_source(self, filepath):
+        if not self._should_include_file(filepath):
+            return False
+        path = PurePosixPath(filepath.lower())
+        support = (path.name in {"pyproject.toml", "setup.cfg", "pytest.ini", "conftest.py"}
+                   or path.suffix == ".txt" and (path.name.startswith("requirements")
+                                                 or "requirements" in path.parts[:-1]))
+        return path.suffix in F4_SOURCE_EXTENSIONS or support
+
     def get_pinned_source(self, repo_url: str, commit_sha: str) -> List[Tuple[str, str, str]]:
         """Read a complete source tree at an immutable commit, or fail explicitly."""
         import re
+        from django.conf import settings
 
         if not re.fullmatch(r"[a-f0-9]{40}", commit_sha):
             raise ValueError("A full commit SHA is required")
@@ -339,11 +355,13 @@ class GitHubService:
         if tree.get("truncated"):
             raise ValueError("Pinned source tree is incomplete")
         entries = [entry for entry in tree["tree"] if entry.get("type") == "blob"
-                   and self._should_include_file(entry["path"])]
+                   and self._should_include_f4_source(entry["path"])]
+
+        oversized = next((entry for entry in entries if entry.get("size", 0) > settings.F4_MAX_SOURCE_FILE_BYTES), None)
+        if oversized:
+            raise ValueError(f"Pinned source file exceeds the supported size: {oversized['path']}")
 
         def download(entry):
-            if entry.get("size", 0) > MAX_FILE_SIZE:
-                raise ValueError("Pinned source file exceeds the supported size")
             reply = self.session.get(f"{base}/blobs/{entry['sha']}", timeout=30)
             reply.raise_for_status()
             blob = reply.json()

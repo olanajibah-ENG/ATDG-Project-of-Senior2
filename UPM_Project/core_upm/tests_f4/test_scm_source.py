@@ -1,5 +1,5 @@
 from unittest.mock import Mock, patch
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 from core_upm.models import ControlIntent, Project, Repository, ScmBinding, ScmVersionBinding
@@ -42,6 +42,44 @@ class PinnedSourceTests(SimpleTestCase):
         comparison = service.get_affected_compare("https://github.com/example/fixture", base, head)
         self.assertFalse(comparison["complete"])
         self.assertEqual(comparison["files"][0]["previous_path"], "old0.py")
+
+    @override_settings(F4_MAX_SOURCE_FILE_BYTES=2 * 1024 * 1024)
+    def test_source_scope_keeps_code_and_support_but_ignores_unstored_artifacts(self):
+        head, tree = "a" * 40, "b" * 40
+        service = GitHubService()
+        entries = [
+            {"type": "blob", "path": "bundle.js", "sha": "c" * 40, "size": 1024 * 1024},
+            {"type": "blob", "path": "requirements/dev.txt", "sha": "d" * 40, "size": 1},
+            {"type": "blob", "path": "report.pdf", "sha": "e" * 40, "size": 10 * 1024 * 1024},
+            {"type": "blob", "path": "evaluation/results.json", "sha": "f" * 40, "size": 10 * 1024 * 1024},
+        ]
+        service.session = Mock()
+
+        def response(url, **kwargs):
+            if "/git/commits/" in url:
+                return Mock(json=Mock(return_value={"sha": head, "tree": {"sha": tree}}))
+            if "/git/trees/" in url:
+                return Mock(json=Mock(return_value={"tree": entries}))
+            sha = url.rsplit("/", 1)[-1]
+            return Mock(json=Mock(return_value={"sha": sha, "encoding": "base64", "content": "eA=="}))
+
+        service.session.get.side_effect = response
+        files = service.get_pinned_source("https://github.com/example/fixture", head)
+        self.assertEqual([file[0] for file in files], ["bundle.js", "requirements/dev.txt"])
+        self.assertEqual(service.session.get.call_count, 4)
+
+    @override_settings(F4_MAX_SOURCE_FILE_BYTES=10)
+    def test_oversized_required_source_fails_before_fetching_blobs(self):
+        head, tree, blob = "a" * 40, "b" * 40, "c" * 40
+        service = GitHubService()
+        service.session = Mock()
+        service.session.get.side_effect = [
+            Mock(json=Mock(return_value={"sha": head, "tree": {"sha": tree}})),
+            Mock(json=Mock(return_value={"tree": [{"type": "blob", "path": "module.py", "sha": blob, "size": 11}]})),
+        ]
+        with self.assertRaisesMessage(ValueError, "module.py"):
+            service.get_pinned_source("https://github.com/example/fixture", head)
+        self.assertEqual(service.session.get.call_count, 2)
 
 
 
