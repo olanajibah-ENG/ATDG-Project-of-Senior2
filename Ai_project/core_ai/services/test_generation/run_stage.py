@@ -73,7 +73,7 @@ def finish(job, repo, record_repo, executor):
     counts = record_repo.counts(job["job_id"])
     issues = any(counts.get(s, 0) for s in ISSUE_STATUSES) or bool(job.get("error")) or "flaky_check_inconclusive" in (job.get("notices") or [])
     snapshot_id = None
-    if job.get("final_run_id"):
+    if job.get("final_run_id") and not job.get("skip_snapshot"):
         snapshot = snapshots.new_snapshot(job, partial=False)
         snapshots.get_snapshot_repo().add(snapshot)
         snapshot_id = snapshot["snapshot_id"]

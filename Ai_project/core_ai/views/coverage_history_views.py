@@ -60,6 +60,9 @@ def _serialize_history_point(snapshot):
     }
     if snapshot.get("commit") is not None:
         point["commit"] = snapshot["commit"]
+    for name in ("affected_run_id", "publishing_attempt", "provenance"):
+        if name in snapshot:
+            point[name] = snapshot[name]
     return point
 
 
@@ -99,6 +102,10 @@ def _compare_files(baseline, target):
             "line_delta": line_delta,
             "branch_delta": branch_delta,
             "status": status,
+            **({"before_provenance": before[path]["provenance"]}
+               if path in before and "provenance" in before[path] else {}),
+            **({"after_provenance": after[path]["provenance"]}
+               if path in after and "provenance" in after[path] else {}),
         })
 
     return summary, files
@@ -163,6 +170,7 @@ class CoverageSnapshotDetailView(CoverageApiView):
                 "path": entry["file"],
                 "line_pct": entry.get("line_pct"),
                 "branch_pct": entry.get("branch_pct"),
+                **({"provenance": entry["provenance"]} if "provenance" in entry else {}),
             }
             for entry in (snapshot.get("files") or [])
         ]

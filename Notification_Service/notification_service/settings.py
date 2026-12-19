@@ -306,3 +306,7 @@ import os
 logs_dir = os.path.join(BASE_DIR, 'logs')
 if not os.path.exists(logs_dir):
     os.makedirs(logs_dir)
+
+F4_NOTIFICATION_TOKEN = os.getenv("F4_NOTIFICATION_TOKEN", "")
+CELERY_IMPORTS = ("notifications.f4_summaries",)
+CELERY_BEAT_SCHEDULE = {"f4-summary-recovery": {"task": "notifications.sweep_f4_summaries", "schedule": 60.0}}

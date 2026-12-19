@@ -20,6 +20,7 @@ import logging
 import threading
 import os
 from django.shortcuts import get_object_or_404
+from django.db import transaction
 from django.views.decorators.csrf import csrf_exempt
 from django.utils.decorators import method_decorator
 from rest_framework.views import APIView
@@ -30,6 +31,12 @@ from rest_framework.permissions import IsAuthenticated, AllowAny
 from core_upm.permissions import IsDeveloperRole
 from core_upm.models.project import Project
 from core_upm.models.repository import Repository
+from core_upm.models.affected import ScmBinding
+from core_upm.services.affected_control import ControlConflict
+from core_upm.services.affected_webhook import (
+    authenticate_signed, binding_response, configure_binding, enqueue_signed_push, parse_tracked_push,
+)
+from core_upm.celery_tasks.affected_tasks import process_signed_delivery
 from core_upm.services.github_service import GitHubService
 from core_upm.celery_tasks.upload_tasks import process_github_sync_task
 
@@ -40,6 +47,51 @@ FILES_THREAD_TIMEOUT = 600
 
 import os
 GITHUB_MAX_FILES = int(os.environ.get('GITHUB_MAX_FILES', 0)) or None
+
+
+def _binding_error(exc):
+    code = exc.code
+    return Response({"code": code, "message": code.replace("_", " ")},
+                    status={"project_access_denied": 403, "invalid_request": 400}.get(code, 409))
+
+
+def _configure(project, repo, request, *, new_repository=False):
+    flags = {"provision_webhook_secret": "provision", "rotate_webhook_secret": "rotate",
+             "retire_previous_secret": "retire", "f4_enabled": "enabled"}
+    values = {}
+    for field, argument in flags.items():
+        if field in request.data:
+            if not isinstance(request.data[field], bool):
+                raise ControlConflict("invalid_request")
+            values[argument] = request.data[field]
+    token = request.data.get("github_token") or None
+    if token is not None and not isinstance(token, str):
+        raise ControlConflict("invalid_request")
+    return configure_binding(project.pk, request.user.pk, repo.pk,
+                             new_repository=new_repository, token=token, **values)
+
+
+def _signed_webhook(request, binding, signature):
+    body = request.body
+    try:
+        binding = authenticate_signed(binding.pk, signature, body)
+        delivery = request.headers.get("X-GitHub-Delivery", "")
+        result = parse_tracked_push(binding, request.headers.get("X-GitHub-Event", ""), delivery, body)
+        if result is None:
+            return Response({"message": "Event ignored."})
+        ingress, queued = enqueue_signed_push(
+            binding.pk, delivery, *result,
+            enqueue=lambda ingress_id: process_signed_delivery.apply_async(args=[ingress_id], queue="uploads", retry=False),
+        )
+    except ControlConflict as exc:
+        if exc.code == "invalid_signature":
+            return Response({"code": "invalid_signature"}, status=401)
+        return Response({"code": exc.code}, status=400 if exc.code == "invalid_request" else 409)
+    except Exception:
+        logger.exception("Signed GitHub delivery could not be queued")
+        return Response({"code": "enqueue_unavailable"}, status=503)
+    return Response({"delivery_id": ingress.delivery_id, "status": "queued" if queued else "duplicate"},
+                    status=202 if queued else 200)
 
 
 @method_decorator(csrf_exempt, name='dispatch')
@@ -68,14 +120,34 @@ class GitHubConnectView(APIView):
         if project.user != request.user:
             return Response({"error": "Permission denied."}, status=status.HTTP_403_FORBIDDEN)
 
-        repo_url     = request.data.get('repo_url', '').strip()
-        branch       = request.data.get('branch', 'main').strip()
-        github_token = request.data.get('github_token', '').strip() or None
+        repo_url = request.data.get("repo_url", "")
+        branch = request.data.get("branch", "main")
+        github_token = request.data.get("github_token") or ""
+        if not all(isinstance(value, str) for value in (repo_url, branch, github_token)):
+            return Response({"code": "invalid_request"}, status=400)
+        repo_url, branch = repo_url.strip(), branch.strip()
+        github_token = github_token.strip() or None
 
         if not repo_url:
+            if any(field in request.data for field in ("provision_webhook_secret", "rotate_webhook_secret",
+                                                       "retire_previous_secret", "f4_enabled")):
+                existing = ScmBinding.objects.filter(project=project).select_related("repository").first()
+                repo = existing.repository if existing else Repository.objects.filter(project=project, source_type="github").first()
+                if not repo:
+                    return Response({"code": "binding_not_found"}, status=404)
+                try:
+                    binding, secret = _configure(project, repo, request)
+                except ControlConflict as exc:
+                    return _binding_error(exc)
+                return Response(binding_response(binding, secret))
             return Response({"error": "repo_url is required."}, status=status.HTTP_400_BAD_REQUEST)
         if not repo_url.startswith('https://github.com/'):
             return Response({"error": "Only GitHub repos are supported."}, status=status.HTTP_400_BAD_REQUEST)
+
+        existing_binding = ScmBinding.objects.filter(project=project).select_related("repository").first()
+        if existing_binding and (existing_binding.repository.repo_url != repo_url or
+                                 existing_binding.tracked_ref != f"refs/heads/{branch}"):
+            return Response({"code": "binding_mismatch"}, status=409)
 
         github = GitHubService(token=github_token)
 
@@ -100,7 +172,7 @@ class GitHubConnectView(APIView):
 
         # حفظ Repository في MySQL
         repo_name = repo_url.rstrip('/').split('/')[-1]
-        repo, _ = Repository.objects.update_or_create(
+        repo, repo_created = Repository.objects.update_or_create(
             project=project,
             repo_url=repo_url,
             defaults={
@@ -115,7 +187,7 @@ class GitHubConnectView(APIView):
         files_result = {'files': None, 'error': None}
         def fetch_files():
             try:
-                files_result['files'] = github.get_all_files(repo_url, branch)
+                files_result['files'] = github.get_all_files(repo_url, latest_sha)
             except Exception as e:
                 files_result['error'] = str(e)
 
@@ -134,6 +206,11 @@ class GitHubConnectView(APIView):
 
         if GITHUB_MAX_FILES and len(files) > GITHUB_MAX_FILES:
             files = files[:GITHUB_MAX_FILES]
+
+        try:
+            binding, secret = _configure(project, repo, request, new_repository=repo_created)
+        except ControlConflict as exc:
+            return _binding_error(exc)
 
         # تحويل الملفات لـ format قابل لـ Redis
         files_data = self._files_to_data(files)
@@ -156,6 +233,7 @@ class GitHubConnectView(APIView):
             "repo_id":      str(repo.repo_id),
             "files_queued": len(files_data),
             "check_status": f"/api/upm/tasks/{task.id}/",
+            **binding_response(binding, secret),
         }, status=status.HTTP_202_ACCEPTED)
 
     def _files_to_data(self, files):
@@ -260,10 +338,19 @@ class GitHubWebhookView(APIView):
     permission_classes = [AllowAny]
 
     def post(self, request, project_id):
-        project = get_object_or_404(Project, project_id=project_id)
-        repo = Repository.objects.filter(project=project, source_type='github').first()
+        signature = request.headers.get("X-Hub-Signature-256", "")
+        binding = ScmBinding.objects.filter(project_id=project_id).select_related("repository", "project").first()
+        if signature or (binding and binding.signed_only):
+            if not binding or not signature:
+                return Response({"code": "invalid_signature"}, status=401)
+            return _signed_webhook(request, binding, signature)
+
+        project = Project.objects.filter(project_id=project_id).first()
+        if not project:
+            return Response({"code": "invalid_signature"}, status=401)
+        repo = binding.repository if binding else Repository.objects.filter(project=project, source_type='github').first()
         if not repo:
-            return Response({"error": "No GitHub repo connected."}, status=status.HTTP_404_NOT_FOUND)
+            return Response({"code": "invalid_signature"}, status=401)
 
         event = request.headers.get('X-GitHub-Event', '')
         if event != 'push':
@@ -293,27 +380,26 @@ class GitHubWebhookView(APIView):
             logger.error(f"[WEBHOOK] get_changed_files error: {e}")
             return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
-        if not changed_files and not removed_paths:
-            repo.last_commit_sha = new_sha
-            repo.save()
-            return Response({"message": "No supported files changed."})
+        with transaction.atomic():
+            Project.objects.select_for_update().get(pk=project.pk)
+            current_binding = ScmBinding.objects.select_for_update().filter(project=project).first()
+            if current_binding and current_binding.signed_only:
+                return Response({"code": "invalid_signature"}, status=401)
+            if not changed_files and not removed_paths:
+                repo.last_commit_sha = new_sha
+                repo.save(update_fields=["last_commit_sha"])
+                return Response({"message": "No supported files changed."})
 
-        files_data = [
-            {'filename': fp, 'content': content, 'content_type': 'text/plain'}
-            for fp, content, ft in changed_files
-        ]
-
-        # يحط الرسالة في Redis ويرد لـ GitHub فوراً
-        # GitHub بيتوقع رد خلال 10 ثواني — الحين ما في خوف من timeout
-        task = process_github_sync_task.delay(
-            project_id   = str(project_id),
-            project_name = project.project_name,
-            user_email   = project.user.email if project.user else '',
-            files_data   = files_data,
-            repo_id      = str(repo.repo_id),
-            new_sha      = new_sha,
-            deleted_paths = removed_paths,
-        )
+            files_data = [
+                {'filename': fp, 'content': content, 'content_type': 'text/plain'}
+                for fp, content, ft in changed_files
+            ]
+            task = process_github_sync_task.delay(
+                project_id=str(project_id), project_name=project.project_name,
+                user_email=project.user.email if project.user else '',
+                files_data=files_data, repo_id=str(repo.repo_id),
+                new_sha=new_sha, deleted_paths=removed_paths,
+            )
 
         logger.info(f"[WEBHOOK] Queued — task:{task.id}, files:{len(files_data)}")
 

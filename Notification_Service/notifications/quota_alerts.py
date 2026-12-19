@@ -8,7 +8,7 @@ from django.db.models import Q
 from rest_framework import serializers, status
 from rest_framework.response import Response
 
-from .models import Notification, QUOTA_THRESHOLD, QuotaAlertReceipt
+from .models import Notification, QUOTA_THRESHOLD, F4_AFFECTED_SUMMARY, QuotaAlertReceipt
 
 
 def _owner_id(request):
@@ -29,13 +29,14 @@ def _owner_id(request):
 
 def visible_notifications(request, *, email=None):
     queryset = Notification.objects.all()
-    legacy = ~Q(notification_type=QUOTA_THRESHOLD)
+    protected_types = (QUOTA_THRESHOLD, F4_AFFECTED_SUMMARY)
+    legacy = ~Q(notification_type__in=protected_types)
     if email is not None:
         legacy &= Q(user_email=email)
     owner = _owner_id(request)
     if owner is None:
         return queryset.filter(legacy)
-    return queryset.filter(legacy | Q(notification_type=QUOTA_THRESHOLD, user_id=owner))
+    return queryset.filter(legacy | Q(notification_type__in=protected_types, user_id=owner))
 
 
 class QuotaAlertSerializer(serializers.Serializer):
