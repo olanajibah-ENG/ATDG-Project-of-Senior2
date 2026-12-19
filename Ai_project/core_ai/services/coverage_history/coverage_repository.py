@@ -27,8 +27,9 @@ def _utc(value):
 
 
 class CoverageRepository:
-    def __init__(self, collection):
+    def __init__(self, collection, affected_reader=None):
         self._collection = collection
+        self._affected_reader = affected_reader
 
     @classmethod
     def from_settings(cls):
@@ -40,7 +41,8 @@ class CoverageRepository:
         db = get_mongo_db()
         if db is None:
             raise ConnectionFailure("Coverage snapshot database is unavailable.")
-        return cls(db[settings.TEST_COVERAGE_SNAPSHOTS_COLLECTION])
+        from core_ai.services.affected_tests.read_model import coverage_points
+        return cls(db[settings.TEST_COVERAGE_SNAPSHOTS_COLLECTION], coverage_points)
 
     def list_history(self, project_id, *, from_time=None, to_time=None, source=None):
         query = {"project_id": project_id}
@@ -60,13 +62,28 @@ class CoverageRepository:
         if time_range:
             query["created_at"] = time_range
 
-        return list(self._collection.find(query, _HISTORY_PROJECTION).sort(_HISTORY_SORT))
+        rows = [row for row in self._collection.find(query, _HISTORY_PROJECTION).sort(_HISTORY_SORT)
+                if row.get("source") != "affected"]
+        if self._affected_reader and source in (None, "affected"):
+            for point in self._affected_reader(project_id):
+                timestamp = _utc(point["created_at"])
+                if from_time is not None and timestamp < _utc(from_time):
+                    continue
+                if to_time is not None and timestamp > _utc(to_time):
+                    continue
+                rows.append(point)
+            rows.sort(key=lambda row: (_utc(row["created_at"]), row["snapshot_id"]))
+        return rows
 
     def get_snapshot(self, project_id, snapshot_id):
-        return self._collection.find_one(
-            {"project_id": project_id, "snapshot_id": snapshot_id},
-            {"_id": 0},
+        snapshot = self._collection.find_one(
+            {"project_id": project_id, "snapshot_id": snapshot_id}, {"_id": 0},
         )
+        if snapshot and snapshot.get("source") != "affected":
+            return snapshot
+        if self._affected_reader:
+            return next(iter(self._affected_reader(project_id, snapshot_id=snapshot_id)), None)
+        return None
 
 
 class InMemoryCoverageRepository:

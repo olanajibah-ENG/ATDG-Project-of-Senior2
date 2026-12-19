@@ -304,6 +304,26 @@ services:
       timeout: 3s
       retries: 5
 
+  notification_f4_beat:
+    build: ./Notification_Service
+    container_name: notification_f4_beat
+    restart: unless-stopped
+    command: celery -A notification_service.celery_app beat -l INFO --scheduler celery.beat:PersistentScheduler --schedule /tmp/f4-notification-beat
+    volumes:
+      - ./Notification_Service:/app
+    env_file:
+      - .env
+    environment:
+      - CELERY_BROKER_URL=redis://notification_redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://notification_redis:6379/0
+    depends_on:
+      notification_service:
+        condition: service_healthy
+      notification_worker:
+        condition: service_started
+    networks:
+      - upm_network
+
   upm_celery_worker:
     build: ./UPM_Project
     container_name: upm_celery_worker
@@ -333,6 +353,30 @@ services:
         condition: service_started
       web:
         condition: service_healthy
+    networks:
+      - upm_network
+
+  upm_celery_beat:
+    build: ./UPM_Project
+    container_name: upm_celery_beat
+    restart: unless-stopped
+    entrypoint: ["celery", "-A", "UPM_Project.celery_app", "beat", "-l", "INFO", "--schedule", "/tmp/f4-celerybeat"]
+    volumes:
+      - ./UPM_Project:/app
+    env_file:
+      - .env
+    environment:
+      - DJANGO_SETTINGS_MODULE=UPM_Project.settings
+      - DB_HOST=db
+      - CELERY_BROKER_URL=redis://shared_redis:6379/2
+      - CELERY_RESULT_BACKEND=redis://shared_redis:6379/2
+    depends_on:
+      web:
+        condition: service_healthy
+      upm_celery_worker:
+        condition: service_started
+      shared_redis:
+        condition: service_started
     networks:
       - upm_network
 

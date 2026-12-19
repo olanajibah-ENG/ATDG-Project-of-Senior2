@@ -83,10 +83,11 @@ def run_repair_pass(job_id, *, jobs, records, attempts, llm, reader, strategy=No
     try:
         n = int(record.get("attempts_used") or 0) + 2
         aid = logical_attempt_id(rid, "repair", n)
-        if (earlier is None and job.get("llm_requests", 0) >= settings.TESTGEN_MAX_REQUESTS_PER_JOB
+        request_limit = job.get("max_model_requests", settings.TESTGEN_MAX_REQUESTS_PER_JOB)
+        if (earlier is None and job.get("llm_requests", 0) >= request_limit
                 and aid not in job.get("llm_reservations", [])):
             raise RequestLimit
-        result = llm.request(jobs=jobs, limit=settings.TESTGEN_MAX_REQUESTS_PER_JOB,
+        result = llm.request(jobs=jobs, limit=request_limit,
                              n=n, earlier=earlier,
                              system=system, user=user, **common)
     except DispatchPending as exc:

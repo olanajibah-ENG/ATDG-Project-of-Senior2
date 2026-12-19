@@ -1,8 +1,10 @@
 from django.urls import path
 from . import views
+from .f4_summaries import accept_f4_summary
 
 # URLs الخاصة بالتطبيق - مع دعم Celery Async Processing
 urlpatterns = [
+    path('api/notifications/internal/f4-summaries/', accept_f4_summary, name='f4-summary'),
     # Routes لإنشاء أنواع الإشعارات المحددة (الآن تستخدم Celery)
     path('api/notifications/project/', views.create_project_notification, name='project-notification'),
     path('api/notifications/code/', views.create_code_notification, name='code-notification'),

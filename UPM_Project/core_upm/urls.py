@@ -26,7 +26,14 @@ from core_upm.views.upload_complete_view import InternalUploadCompleteView
 from core_upm.views.task_status_view import TaskStatusView
 from core_upm.views.quota_views import QuotaPolicyDetailView, QuotaPolicyListView
 
+from core_upm.views.affected_control_views import ClaimsView, CommitsView, ManifestsView, TombstonesView
+
 urlpatterns = [
+    path("internal/f4/claims/", ClaimsView.as_view(), name="f4-claims"),
+    path("internal/f4/commits/", CommitsView.as_view(), name="f4-commits"),
+    path("internal/f4/manifests/", ManifestsView.as_view(), name="f4-manifests"),
+    path("internal/f4/tombstones/", TombstonesView.as_view(), name="f4-tombstones"),
+
     path('quota/policies/', QuotaPolicyListView.as_view(), name='quota-policy-list'),
     path('quota/policies/<int:policy_id>/', QuotaPolicyDetailView.as_view(), name='quota-policy-detail'),
 

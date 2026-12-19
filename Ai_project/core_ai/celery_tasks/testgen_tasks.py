@@ -49,6 +49,18 @@ def _job_pass(function):
         repo = get_job_repo()
         job = repo.get(job_id)
         if job:
+            if job.get("f4_run_identity") and not job.get("cancel_requested_at"):
+                from core_ai.services.affected_tests.generation_adapter import generation_authorized
+                decision = generation_authorized(job["f4_run_identity"])
+                if decision is None:
+                    function_task = globals().get(function.__name__)
+                    if function_task:
+                        function_task.apply_async((job_id,), countdown=30)
+                    return {"job_id": job_id, "done": False}
+                if not decision:
+                    repo.request_cancellation(job_id, datetime.utcnow())
+                    finalize_cancellation.delay(job_id)
+                    return {"job_id": job_id, "done": True}
             if job.get("cancel_requested_at"):
                 finalize_cancellation.delay(job_id)
                 return {"job_id": job_id, "done": True}
@@ -86,7 +98,7 @@ def advance_job(job_id):
         else:
             result = run_generation_pass(
                 job_id, repo, get_record_repo(), get_attempt_repo(), get_reader(), facade,
-                datetime.utcnow(), max_requests=settings.TESTGEN_MAX_REQUESTS_PER_JOB,
+                datetime.utcnow(), max_requests=job.get("max_model_requests", settings.TESTGEN_MAX_REQUESTS_PER_JOB),
             )
         delay = result.countdown                     # next unit straight away unless a dispatch is pending
     elif job.get("records_created"):

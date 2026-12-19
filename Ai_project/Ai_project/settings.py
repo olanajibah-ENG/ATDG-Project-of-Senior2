@@ -385,3 +385,38 @@ LLM_RATE_LIMIT = {
     'CACHE_TIMEOUT': 3600 * 24,  # 24 ساعة
     'RETRY_AFTER_MINUTES': 60,   # انتظار ساعة بعد rate limit
 }
+
+
+# F4 affected tests (disabled per binding until explicitly enabled).
+def _f4_positive_int(name, default):
+    value = int(os.environ.get(name, default))
+    if value <= 0:
+        raise ValueError(f'{name} must be positive')
+    return value
+
+F4_AFFECTED_UNIT_PERCENT = _f4_positive_int("F4_AFFECTED_UNIT_PERCENT", 50)
+F4_UNRESOLVED_CALL_PERCENT = _f4_positive_int("F4_UNRESOLVED_CALL_PERCENT", 25)
+F4_UNRESOLVED_CALL_MINIMUM = _f4_positive_int("F4_UNRESOLVED_CALL_MINIMUM", 3)
+F4_ORPHAN_GRACE_SECONDS = _f4_positive_int("F4_ORPHAN_GRACE_SECONDS", 604800)
+if max(F4_AFFECTED_UNIT_PERCENT, F4_UNRESOLVED_CALL_PERCENT) > 100:
+    raise ValueError("F4 percentage thresholds must be at most 100")
+F4_GENERATION_LEVELS = tuple(dict.fromkeys(level.strip() for level in os.environ.get("F4_GENERATION_LEVELS", "unit").split(",") if level.strip()))
+if set(F4_GENERATION_LEVELS) - {"unit", "edge", "integration"}:
+    raise ValueError("Invalid F4 generation level")
+F4_MODEL_REQUEST_LIMIT = int(os.environ.get("F4_MODEL_REQUEST_LIMIT", "0"))
+if F4_MODEL_REQUEST_LIMIT < 0:
+    raise ValueError("F4 model request limit must be nonnegative")
+
+F4_UPM_CONTROL_KEY = os.environ.get("INTERNAL_SERVICE_KEY", "dev-internal-key-change-in-prod" if DEBUG else "")
+F4_CONTROL_TIMEOUT_SECONDS = _f4_positive_int("F4_CONTROL_TIMEOUT_SECONDS", 10)
+F4_STAGED_PAYLOADS_COLLECTION = "f4_staged_payloads"
+
+# P1A internal fixture. Empty configuration leaves execution disabled.
+F4_FIXTURE_PROJECT_ID = os.environ.get("F4_FIXTURE_PROJECT_ID", "")
+F4_FIXTURE_RECORD_ID = os.environ.get("F4_FIXTURE_RECORD_ID", "")
+CELERY_IMPORTS += ("core_ai.celery_tasks.affected_tasks",)
+CELERY_TASK_ROUTES["core_ai.f4.fixture_stage"] = {"queue": "test_sandbox"}
+
+F4_GENERAL_EXECUTION_ENABLED = os.environ.get("F4_GENERAL_EXECUTION_ENABLED", "false").lower() == "true"
+
+F4_GENERATION_ENABLED = os.environ.get("F4_GENERATION_ENABLED", "false").lower() == "true"

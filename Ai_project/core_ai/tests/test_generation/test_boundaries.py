@@ -32,6 +32,10 @@ SHARED_ALLOWED = ("core_ai.mongo_utils", "core_ai.celery_tasks.analyze_task", "c
                   "core_ai.services.project_versioning", PACKAGE)
 ENTRY_FILES = {
     "core_ai/views/testgen_views.py",
+    "core_ai/services/affected_tests/sandbox_adapter.py",
+    "core_ai/services/affected_tests/impact_adapter.py",
+    "core_ai/services/affected_tests/suite_adapter.py",
+    "core_ai/services/affected_tests/generation_adapter.py",
     "core_ai/serializers/testgen_serializer.py",
     "core_ai/celery_tasks/testgen_tasks.py",
     # F6 entry files

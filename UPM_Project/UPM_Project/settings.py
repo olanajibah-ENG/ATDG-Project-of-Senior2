@@ -331,3 +331,40 @@ if DEBUG:
     ]
     from django.contrib.auth.hashers import PBKDF2PasswordHasher
     PBKDF2PasswordHasher.iterations = 10000
+
+
+# F4 affected tests (disabled per binding until explicitly enabled).
+def _f4_positive_int(name, default):
+    value = int(os.environ.get(name, default))
+    if value <= 0:
+        raise ValueError(f'{name} must be positive')
+    return value
+
+F4_CLAIM_LEASE_SECONDS = _f4_positive_int("F4_CLAIM_LEASE_SECONDS", 900)
+F4_MAX_ATTEMPTS = _f4_positive_int("F4_MAX_ATTEMPTS", 3)
+F4_RECOVERY_WINDOW_SECONDS = _f4_positive_int("F4_RECOVERY_WINDOW_SECONDS", 86400)
+F4_STALL_SECONDS = _f4_positive_int("F4_STALL_SECONDS", 1800)
+F4_MAX_REDISPATCHES = _f4_positive_int("F4_MAX_REDISPATCHES", 3)
+F4_SCM_AUTH_EMAIL_WINDOW_SECONDS = _f4_positive_int("F4_SCM_AUTH_EMAIL_WINDOW_SECONDS", 86400)
+F4_SECRET_OVERLAP_SECONDS = _f4_positive_int("F4_SECRET_OVERLAP_SECONDS", 86400)
+F4_POLL_INTERVAL_SECONDS = _f4_positive_int("F4_POLL_INTERVAL_SECONDS", 300)
+F4_BACKOFF_INITIAL_SECONDS = _f4_positive_int("F4_BACKOFF_INITIAL_SECONDS", 60)
+F4_BACKOFF_MAX_SECONDS = _f4_positive_int("F4_BACKOFF_MAX_SECONDS", 1800)
+if F4_BACKOFF_MAX_SECONDS < F4_BACKOFF_INITIAL_SECONDS:
+    raise ValueError("F4 backoff maximum must be at least its initial value")
+F4_WEBHOOK_ENCRYPTION_KEY = os.environ.get("F4_WEBHOOK_ENCRYPTION_KEY", "")
+F4_ROLLOUT_ENABLED = os.environ.get("F4_ROLLOUT_ENABLED", "false").lower() == "true"
+CELERY_IMPORTS = ("core_upm.celery_tasks.upload_tasks", "core_upm.celery_tasks.affected_tasks")
+
+F4_AI_INTERNAL_URL = os.environ.get("F4_AI_INTERNAL_URL", "http://ai_django_app:8000/api/analysis/internal/")
+
+CELERY_BEAT_SCHEDULE = {
+    "f4-reconcile": {"task": "affected_tasks.reconcile_bindings", "schedule": 60.0, "options": {"queue": "uploads"}},
+    "f4-recovery-expiry": {"task": "affected_tasks.sweep_recovery", "schedule": 60.0, "options": {"queue": "uploads"}},
+    "f4-outbox": {"task": "affected_tasks.dispatch_outbox", "schedule": 30.0, "options": {"queue": "uploads"}},
+}
+F4_BASELINE_MAX_ANCESTORS = _f4_positive_int("F4_BASELINE_MAX_ANCESTORS", 100)
+F4_NOTIFICATION_TOKEN = os.environ.get("F4_NOTIFICATION_TOKEN", "")
+CELERY_BEAT_SCHEDULE["f4-notifications"] = {"task": "affected_tasks.dispatch_notifications", "schedule": 60.0, "options": {"queue": "uploads"}}
+CELERY_BROKER_CONNECTION_TIMEOUT = 5
+F4_GITHUB_API_URL = os.environ.get("F4_GITHUB_API_URL", "https://api.github.com")

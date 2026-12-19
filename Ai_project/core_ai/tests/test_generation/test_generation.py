@@ -299,3 +299,38 @@ def test_a_cut_off_answer_is_not_reused_but_asked_again(repo, reader, records, a
     assert context_in(model.calls[0]["user"])["unit"]["id"] == "game.py::Course.add_student"
     assert repo.get(second)["stage"] == "sandbox_run"
     assert len(records.list(second, status="generated")) == 14
+
+
+def test_f4_internal_candidate_uses_f1_generation_acceptance_and_keeps_report(
+    repo, reader, records, attempts, runs, make_project, sandbox, snapshots_repo, monkeypatch
+):
+    from django.conf import settings
+    from core_ai.services.test_generation.languages.python_adapter import expected_test_names
+    from core_ai.services.test_generation.run_stage import RunLimits, run_sandbox_pass
+    from core_ai.tests.test_generation.fake_sandbox import cov_json, junit_pass
+
+    monkeypatch.setattr(settings, "TESTGEN_MAX_REPAIR_ATTEMPTS", 0)
+    monkeypatch.setattr(settings, "TESTGEN_FLAKY_RERUNS", 0)
+    make_project({"game.py": "game.py"})
+    job_id = start(repo, reader, levels=["unit", "edge"])
+    repo.update(job_id, {"f4_candidates": [{"unit_id": "game.py::Student.enroll", "level": "unit"}],
+                         "skip_snapshot": True, "max_model_requests": 1})
+    model = FakeModel()
+    run_to_end(job_id, repo, reader, records, attempts, model, max_requests=1)
+    selected, = records.list(job_id)
+    assert selected["unit_id"] == "game.py::Student.enroll"
+    assert selected["level"] == "unit"
+    assert len(model.calls) == 1
+    names = expected_test_names(selected["test_code"])
+    sandbox.script["final"] = {"exit_code": 0, "junit": junit_pass(names),
+                               "cov": cov_json({"game.py": (2, [1, 2], [], 0, 0)})}
+    for _ in range(10):
+        if run_sandbox_pass(job_id, repo, records, runs, reader, sandbox, NOW, RunLimits()).done:
+            break
+    else:
+        raise AssertionError("F4 internal generation job did not finish")
+    job = repo.get(job_id)
+    assert records.get(selected["record_id"])["status"] == "ready"
+    assert job["coverage"]["available"]
+    assert job["snapshot_id"] is None
+    assert snapshots_repo.get(job_id) is None
