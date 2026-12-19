@@ -415,3 +415,91 @@ def test_fifty_first_request_is_blocked_before_provider_dispatch(redis_quota, mo
     assert refusal.value.quota["used"] == {"requests": 50, "input_tokens": 0, "output_tokens": 0}
     assert refusal.value.quota["remaining"] == {"requests": 0, "input_tokens": None, "output_tokens": None}
     assert snapshot(client, prefix) == before
+
+
+@override_settings(OPENROUTER_API_KEY="fixture-key", TESTGEN_EVAL_TAG="", F4_GENERATION_ENABLED=True,
+                   F4_GENERATION_LEVELS=("unit",), F4_MODEL_REQUEST_LIMIT=2,
+                   TESTGEN_MAX_REPAIR_ATTEMPTS=0, TESTGEN_FLAKY_RERUNS=0)
+def test_f4_internal_generation_uses_live_quota_and_usage_ledger(
+    redis_quota, monkeypatch, repo, reader, records, attempts, runs, make_project, sandbox, snapshots_repo
+):
+    from pymongo import MongoClient
+    from core_ai.ai_engine import gateway as gateway_module
+    from core_ai.ai_engine.ledger import QuotaLedger
+    from core_ai.services.affected_tests import generation_adapter
+    from core_ai.services.test_generation.generation import run_generation_pass
+    from core_ai.services.test_generation.llm_facade import LLMFacade, default_client
+    from core_ai.services.test_generation.runner import run_pass
+    from core_ai.services.test_generation.run_stage import RunLimits, run_sandbox_pass
+    from core_ai.services.test_generation.languages.python_adapter import expected_test_names
+    from core_ai.tests.test_generation.fakes import context_in, good_answer
+    from core_ai.tests.test_generation.fake_sandbox import cov_json, junit_pass
+
+    mongo_url = os.environ.get("TEST_QUOTA_MONGO_URL")
+    if not mongo_url:
+        pytest.skip("Set TEST_QUOTA_MONGO_URL to verify F4 generation accounting")
+    mongo = MongoClient(mongo_url, serverSelectionTimeoutMS=5000)
+    db = mongo[f"test_f4_quota_{uuid4().hex}"]
+    redis_client, counters, prefix = redis_quota
+    resolver = Mock()
+    resolver.resolve.return_value = {"id": 42, "scope_type": "user", "scope_value": "42",
+                                     "max_requests": 1, "max_input_tokens": None, "max_output_tokens": None}
+    gateway = LLMGateway(ledger=QuotaLedger(database=lambda: db), policy_resolver=resolver, counters=counters)
+    monkeypatch.setattr(gateway_module, "LLMGateway", lambda **kwargs: gateway)
+    monkeypatch.setattr(llm_client.LLMClient, "call_model_ex", staticmethod(REAL_CALL))
+    monkeypatch.setattr(llm_client.LLMClient, "_ordered_models", lambda model: ["fixture/model"])
+    monkeypatch.setattr(llm_client.LLMClient, "_block_remaining", lambda model: 0)
+    monkeypatch.setattr(generation_adapter, "generation_authorized", lambda identity: True)
+
+    def fake_provider(_url, *, headers, json, timeout):
+        response = Mock(status_code=200)
+        response.json.return_value = {"choices": [{"message": {"content": good_answer(
+            context_in(json["messages"][-1]["content"]))}}],
+            "usage": {"prompt_tokens": 11, "completion_tokens": 22}}
+        return response
+
+    provider = Mock(side_effect=fake_provider)
+    monkeypatch.setattr(llm_client.requests, "post", provider)
+    try:
+        project = make_project({"game.py": "game.py"})
+        handoff = {"project_id": project, "run_id": str(uuid4()), "attempt_number": 1,
+                   "branch_sequence": 1, "head_version": 1, "billing_user_id": 42}
+        queue = Mock()
+        with pytest.raises(generation_adapter.GenerationPending):
+            generation_adapter.ensure_generation(handoff, [{"unit_id": "game.py::Student.enroll", "level": "unit"}],
+                                                 jobs=repo, reader=reader, enqueue=queue)
+        job_id = queue.call_args.args[0]
+        owner = repo.get(job_id)["user_id"]
+        now = datetime.utcnow()
+        run_pass(job_id, repo, reader, lambda file_id: None, now, then_generate=True, record_repo=records)
+        facade = LLMFacade(default_client(owner_id=owner), attempts, model="fixture/model", gateway_metadata=True)
+        for _ in range(5):
+            if run_generation_pass(job_id, repo, records, attempts, reader, facade, now, max_requests=2).handover:
+                break
+        record, = records.list(job_id)
+        assert record["status"] == "generated"
+        assert record["unit_id"] == "game.py::Student.enroll"
+        names = expected_test_names(record["test_code"])
+        sandbox.script["final"] = {"exit_code": 0, "junit": junit_pass(names),
+                                   "cov": cov_json({"game.py": (2, [1, 2], [], 0, 0)})}
+        for _ in range(10):
+            if run_sandbox_pass(job_id, repo, records, runs, reader, sandbox, now, RunLimits()).done:
+                break
+        assert records.get(record["record_id"])["status"] == "ready"
+        assert repo.get(job_id)["coverage"]["available"]
+        assert repo.get(job_id)["snapshot_id"] is None
+        assert snapshots_repo.get(job_id) is None
+
+        with pytest.raises(QuotaExceeded):
+            default_client(owner_id=owner)("system", "second request", model="fixture/model", temperature=0,
+                                           max_tokens=30, purpose="generate", job_id=job_id,
+                                           record_id="second", attempt=1)
+        provider.assert_called_once()
+        assert all(call.args == ("42",) for call in resolver.resolve.call_args_list)
+        entries = list(db.llm_usage.find({"job_id": job_id}).sort("_id", 1))
+        assert [(entry["owner_id"], entry["status"]) for entry in entries] == [("42", "ok"), ("42", "quota_blocked")]
+        key, = list(redis_client.scan_iter(f"{prefix}:day:*"))
+        assert usage(redis_client, key) == {"requests": "1", "input_tokens": "11", "output_tokens": "22"}
+    finally:
+        mongo.drop_database(db.name)
+        mongo.close()
