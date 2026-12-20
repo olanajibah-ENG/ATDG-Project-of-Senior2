@@ -435,3 +435,42 @@ def test_scm_source_replays_same_version_and_shares_numbering_with_manual_upload
     assert manual.status_code == 201
     assert manual.data["version_number"] == 3
     assert source(request_data).data["version_number"] == 1
+
+
+def test_scm_source_has_bounded_body_limit_independent_of_public_upload(db, settings):
+    from uuid import uuid4
+
+    settings.SERVICE_API_KEY = "fixture-service-key"
+    settings.DATA_UPLOAD_MAX_MEMORY_SIZE = 64
+    settings.F4_MAX_SOURCE_REQUEST_BYTES = 1024
+    payload = {"project_id": str(uuid4()), "project_name": "scm-demo", "commit_sha": "a" * 40,
+               "files": [{"path": "module.py", "content": "# " + "x" * 200}]}
+
+    def submit(data, key="fixture-service-key"):
+        return folder_upload.ScmSourceView.as_view()(factory.post(
+            "/internal/f4/source/", data, format="json", HTTP_X_API_KEY=key))
+
+    response = submit(payload)
+    assert response.status_code == 201
+    assert len(response.data["files"]) == 1
+    oversized = {**payload, "commit_sha": "b" * 40,
+                 "files": [{"path": "module.py", "content": "# " + "x" * 2000}]}
+    assert submit(oversized, "invalid-key").status_code == 403
+    rejected = submit(oversized)
+    assert rejected.status_code == 413
+    assert rejected.data["code"] == "source_request_too_large"
+    assert len(db[folder_upload.PROJECT_VERSIONS_COLLECTION].docs) == 1
+
+
+def test_scm_readiness_waits_for_required_python_analysis_only(db, settings, monkeypatch):
+    python_id, js_id = ObjectId(), ObjectId()
+    files = db[settings.CODE_FILES_COLLECTION]
+    files.insert_one({"_id": python_id, "filepath": "module.py", "file_type": "python", "analysis_status": "COMPLETED"})
+    files.insert_one({"_id": js_id, "filepath": "app.js", "file_type": "javascript", "analysis_status": "FAILED"})
+    db[settings.ANALYSIS_RESULTS_COLLECTION].insert_one({"code_file_id": python_id, "class_diagram_data": {}})
+    monkeypatch.setattr(folder_upload.ScmSourceView, "_recover_unfinished_analysis", lambda db, docs: None)
+    document = {"_id": ObjectId(), "project_id": PROJECT, "commit": "a" * 40, "version_number": 1,
+                "file_ids": [str(python_id), str(js_id)], "files": []}
+    assert folder_upload.ScmSourceView._source_response(db, document)["analysis_ready"] is True
+    files.docs[0]["analysis_status"] = "FAILED"
+    assert folder_upload.ScmSourceView._source_response(db, document)["analysis_ready"] is False

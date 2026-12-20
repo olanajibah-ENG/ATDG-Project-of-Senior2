@@ -156,7 +156,9 @@ class FolderUploadView(APIView):
         version_number = reserve_number(db, upm_project_id, version_number - 1)
         try:
             file_ids_list, skipped = self._save_files(
-                db, files_data, upm_project_id, project_name, version_number, request
+                db, files_data, upm_project_id, project_name, version_number,
+                user_email=request.user.email if request.user.is_authenticated else request.data.get('user_email'),
+                user_name=request.user.username if request.user.is_authenticated else None,
             )
         except Exception as e:
             logger.error(f"[FOLDER-UPLOAD] Save error: {e}")
@@ -371,14 +373,11 @@ class FolderUploadView(APIView):
         return result
 
     # ── Save Files ─────────────────────────────────────────────────────────────
-    def _save_files(self, db, files_data, project_id, project_name, version_number, request):
+    def _save_files(self, db, files_data, project_id, project_name, version_number, *, user_email=None, user_name=None):
         collection          = db[settings.CODE_FILES_COLLECTION]
         analysis_collection = db[settings.ANALYSIS_RESULTS_COLLECTION]
         files_list          = []
         skipped             = 0
-        user_email = request.user.email if request.user.is_authenticated else request.data.get('user_email')
-        user_name  = request.user.username if request.user.is_authenticated else None
-
         for filepath, file_content in files_data:
             try:
                 file_info = self._save_single_file(
@@ -473,10 +472,29 @@ class ScmSourceView(FolderUploadView):
         from pathlib import PurePosixPath
         from core_ai.services.affected_tests.publication import canonical_digest
 
-        project_id = request.data.get("project_id")
-        project_name = request.data.get("project_name")
-        commit_sha = request.data.get("commit_sha")
-        files = request.data.get("files")
+        # Service authentication has already run. Bound this endpoint independently
+        # of Django's smaller default request-body limit used by public uploads.
+        if (request.content_type or "").split(";", 1)[0].strip().lower() != "application/json":
+            return Response({"code": "unsupported_media_type"}, status=415)
+        limit = settings.F4_MAX_SOURCE_REQUEST_BYTES
+        try:
+            declared_size = int(request.META.get("CONTENT_LENGTH") or 0)
+            if declared_size < 0:
+                return Response({"code": "invalid_request"}, status=400)
+            if declared_size > limit:
+                return Response({"code": "source_request_too_large"}, status=413)
+            raw = request.read(limit + 1)
+            if len(raw) > limit:
+                return Response({"code": "source_request_too_large"}, status=413)
+            data = json.loads(raw.decode("utf-8"))
+        except (ValueError, UnicodeError, OSError):
+            return Response({"code": "invalid_request"}, status=400)
+        if not isinstance(data, dict):
+            return Response({"code": "invalid_request"}, status=400)
+        project_id = data.get("project_id")
+        project_name = data.get("project_name")
+        commit_sha = data.get("commit_sha")
+        files = data.get("files")
         if not isinstance(project_id, str) or not isinstance(project_name, str) or not project_name:
             return Response({"code": "invalid_request"}, status=400)
         if not isinstance(commit_sha, str) or not re.fullmatch(r"[a-f0-9]{40}", commit_sha) or not isinstance(files, list):
@@ -514,7 +532,7 @@ class ScmSourceView(FolderUploadView):
         selected = [(path, content) for path, content in sorted(source.items())
                     if os.path.splitext(path)[1].lower() in SUPPORTED_EXTENSIONS or is_support_file(path)]
         try:
-            entries, skipped = self._save_files(db, selected, project_id, project_name, version, request)
+            entries, skipped = self._save_files(db, selected, project_id, project_name, version)
             if skipped:
                 return Response({"code": "source_unavailable"}, status=503)
             built = project_versioning.build_version(previous, entries, project_versioning.FULL)
@@ -549,15 +567,16 @@ class ScmSourceView(FolderUploadView):
 
     @staticmethod
     def _source_response(db, document):
+        from core_ai.services.test_generation.languages.python_adapter import is_python
+
         file_ids = [ObjectId(fid) for fid in document["file_ids"]]
         docs = list(db[settings.CODE_FILES_COLLECTION].find({"_id": {"$in": file_ids}}))
         results = db[settings.ANALYSIS_RESULTS_COLLECTION]
         ScmSourceView._recover_unfinished_analysis(db, docs)
         ready = len(docs) == len(file_ids) and all(
-            row.get("file_type") == "support" or (
-                row.get("analysis_status") == "COMPLETED"
-                and results.find_one({"code_file_id": row["_id"]}, {"_id": 1}) is not None
-            ) for row in docs
+            row.get("analysis_status") == "COMPLETED"
+            and results.find_one({"code_file_id": row["_id"]}, {"_id": 1}) is not None
+            for row in docs if is_python(row.get("file_type"), row.get("filepath"))
         )
         return {
             "project_id": document["project_id"], "commit_sha": document["commit"],

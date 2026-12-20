@@ -14,6 +14,10 @@ class ILanguageProcessorStrategy(ABC):
         """
         pass
 
+    def ast_for_storage(self, ast_data: Dict[str, Any]) -> Dict[str, Any]:
+        """Return the analysis AST in a form that can be stored in JSON/BSON."""
+        return ast_data
+
     @abstractmethod
     def extract_features(self, ast_data: Dict[str, Any]) -> Dict[str, Any]:
         """

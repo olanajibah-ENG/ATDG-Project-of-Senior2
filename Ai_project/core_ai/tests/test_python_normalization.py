@@ -52,3 +52,20 @@ def test_init_without_underscores_is_still_fixed():
     result = normalize("class A:\n    def init(self):\n        pass\n")
     assert "def __init__(self" in result["normalized_code"]
     assert any("'init'" in f for f in result["fixes_applied"])
+
+
+def test_clean_large_module_avoids_expensive_constructor_pattern(monkeypatch):
+    import re
+
+    original = re.sub
+    constructor_pattern_calls = []
+
+    def observe(pattern, *args, **kwargs):
+        if pattern.startswith(r"(class\s+"):
+            constructor_pattern_calls.append(pattern)
+        return original(pattern, *args, **kwargs)
+
+    monkeypatch.setattr(re, "sub", observe)
+    code = "\n".join(f"class C{i}:\n    def __init__(self):\n        pass\n" for i in range(50))
+    assert normalize(code)["normalized_code"] == code
+    assert constructor_pattern_calls == []

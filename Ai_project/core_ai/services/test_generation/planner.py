@@ -27,6 +27,8 @@ def build_plan(ready_files, skipped_files, levels, project_graph=None):
     """
     units, skipped, no_unit_paths = [], [], []
     edge_skips = []
+    outgoing = queries.index_calls(project_graph) if project_graph else {}
+    unit_ids = {node["id"] for node in project_graph["nodes"] if node.get("type") in queries.UNIT_TYPES} if project_graph else set()
     for entry in sorted(skipped_files, key=lambda s: s["path"]):
         skipped.append({"path": entry["path"], "reason": entry["reason"]})
 
@@ -37,8 +39,9 @@ def build_plan(ready_files, skipped_files, levels, project_graph=None):
         for unit in file_units:
             unit = dict(unit)
             unit.pop("line", None)
-            unit["callees"] = queries.callees(project_graph, unit["id"]) if project_graph else []
-            unit["externals"] = queries.externals(project_graph, unit["id"]) if project_graph else []
+            unit_graph = {"edges": outgoing.get(unit["id"], ())}
+            unit["callees"] = queries.callees(unit_graph, unit["id"], unit_ids=unit_ids)
+            unit["externals"] = queries.externals(unit_graph, unit["id"])
             if Level.EDGE in levels:
                 _, entry = python_adapter.find_entry(analysis, unit["id"])
                 hints, reason = edge_hints((entry or {}).get("body"))

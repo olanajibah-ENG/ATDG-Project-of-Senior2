@@ -64,7 +64,10 @@ class PythonProcessor(ILanguageProcessorStrategy):
             fixes_applied.append(f"Fixed 'init' → '__init__' in line")
             return match.group(1) + 'def __init__(self'
         
-        normalized_code = re.sub(class_pattern, fix_init, normalized_code, flags=re.DOTALL | re.MULTILINE)
+        # Avoid scanning every class body across the entire file unless the
+        # malformed constructor that this legacy normalization fixes exists.
+        if re.search(r'def\s+init\s*\(self', normalized_code):
+            normalized_code = re.sub(class_pattern, fix_init, normalized_code, flags=re.DOTALL | re.MULTILINE)
         
         super_pattern = r'super\(\)\.init\('
         if re.search(super_pattern, normalized_code):
@@ -945,6 +948,8 @@ class PythonProcessor(ILanguageProcessorStrategy):
         nodes = []
         edges = []
         node_ids = set()
+        class_members = {item for parent in ast.walk(tree) if isinstance(parent, ast.ClassDef)
+                         for item in parent.body}
         
         # Step 1: جمع الكلاسات والدوال  nodes
         classes_map = {}  # {class_name: {methods: [], inherits: []}}
@@ -974,7 +979,7 @@ class PythonProcessor(ILanguageProcessorStrategy):
                     classes_map[class_name] = {"methods": [], "inherits": inherits, "node": node}
             
             # جمع module-level functions
-            elif isinstance(node, ast.FunctionDef) and not any(isinstance(p, ast.ClassDef) for p in ast.walk(tree) if hasattr(p, 'body') and node in getattr(p, 'body', [])):
+            elif isinstance(node, ast.FunctionDef) and node not in class_members:
                 func_name = node.name
                 if func_name not in node_ids:
                     node_ids.add(func_name)

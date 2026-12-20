@@ -42,8 +42,18 @@ def integration_candidates(project_graph, entry_units, scoped_paths):
         yield members
 
 
-def callees(project_graph, unit_id):
-    unit_ids = {n["id"] for n in project_graph["nodes"] if n.get("type") in UNIT_TYPES}
+def index_calls(project_graph):
+    """Index outgoing calls once for planning a whole project."""
+    outgoing = defaultdict(list)
+    for edge in project_graph["edges"]:
+        if edge.get("relation") == "calls":
+            outgoing[edge.get("from")].append(edge)
+    return outgoing
+
+
+def callees(project_graph, unit_id, *, unit_ids=None):
+    if unit_ids is None:
+        unit_ids = {n["id"] for n in project_graph["nodes"] if n.get("type") in UNIT_TYPES}
     out = []
     for edge in project_graph["edges"]:
         if edge.get("relation") != "calls" or edge.get("from") != unit_id:

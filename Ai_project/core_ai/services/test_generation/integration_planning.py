@@ -5,7 +5,7 @@ import json
 
 from .context import build_unit_context, test_name_stem
 from .graphify.loader import load_file
-from .graphify.queries import externals, integration_candidates
+from .graphify.queries import externals, index_calls, integration_candidates
 from .languages.base import PythonAdapter
 from .languages.python_adapter import find_entry, module_name, split_unit_id
 
@@ -145,6 +145,7 @@ def plan_groups(project_graph, units, analyses):
     groups, skips = [], []
     candidates = {}
     imports = {path: load_file(path, analysis)["imports"] for path, analysis in analyses.items()}
+    outgoing = index_calls(project_graph)
 
     def skip(entry, reason):
         path, _, _ = split_unit_id(entry)
@@ -152,7 +153,8 @@ def plan_groups(project_graph, units, analyses):
 
     for members in integration_candidates(project_graph, (unit["id"] for unit in units), analyses):
         entry = members[0]
-        group, reason = _candidate_context(project_graph, members, analyses, imports)
+        group_graph = {"edges": [edge for member in members for edge in outgoing.get(member, ())]}
+        group, reason = _candidate_context(group_graph, members, analyses, imports)
         key = frozenset(members)
         if reason:
             skip(entry, reason)
