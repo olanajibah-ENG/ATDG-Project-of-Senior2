@@ -567,7 +567,7 @@ class ScmSourceView(FolderUploadView):
 
     @staticmethod
     def _source_response(db, document):
-        from core_ai.services.test_generation.languages.python_adapter import is_python
+        from core_ai.services.affected_tests.impact_adapter import requires_analysis
 
         file_ids = [ObjectId(fid) for fid in document["file_ids"]]
         docs = list(db[settings.CODE_FILES_COLLECTION].find({"_id": {"$in": file_ids}}))
@@ -576,7 +576,7 @@ class ScmSourceView(FolderUploadView):
         ready = len(docs) == len(file_ids) and all(
             row.get("analysis_status") == "COMPLETED"
             and results.find_one({"code_file_id": row["_id"]}, {"_id": 1}) is not None
-            for row in docs if is_python(row.get("file_type"), row.get("filepath"))
+            for row in docs if requires_analysis(row.get("file_type"), row.get("filepath"))
         )
         return {
             "project_id": document["project_id"], "commit_sha": document["commit"],

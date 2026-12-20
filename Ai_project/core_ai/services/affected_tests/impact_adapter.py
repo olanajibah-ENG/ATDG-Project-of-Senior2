@@ -7,6 +7,11 @@ from core_ai.services.test_generation.graphify import loader, merge, resolver
 from core_ai.services.test_generation.languages.python_adapter import is_python
 
 
+def requires_analysis(file_type, path):
+    """The F1 planner consumes analyzed Python source, not support files."""
+    return is_python(file_type, path)
+
+
 def analysis_side(reader, project_id, version_number):
     if version_number is None:
         return {"ranges": {}, "graph": {"nodes": [], "edges": []}, "call_sites": {},
@@ -14,7 +19,7 @@ def analysis_side(reader, project_id, version_number):
     analyzed = []
     incomplete = []
     for file in reader.files_of_version(project_id, version_number):
-        if not is_python(file.get("file_type"), file["path"]):
+        if not requires_analysis(file.get("file_type"), file["path"]):
             continue
         analysis = reader.analysis_of(file["file_id"])
         if analysis is None:
