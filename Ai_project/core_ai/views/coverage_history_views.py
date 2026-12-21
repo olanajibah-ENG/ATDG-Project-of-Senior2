@@ -144,14 +144,26 @@ class CoverageHistoryView(CoverageApiView):
 
         # A supplied source is an exact filter. Unknown sources return an empty list.
         source = request.query_params.get("source")
+        affected_unavailable = False
         try:
-            history = CoverageRepository.from_settings().list_history(
-                project_id, from_time=from_time, to_time=to_time, source=source,
-            )
+            repo = CoverageRepository.from_settings()
+            try:
+                history = repo.list_history(project_id, from_time=from_time, to_time=to_time, source=source)
+            except errors.ApiError as exc:
+                if source is not None or exc.code != "affected_control_unavailable":
+                    raise
+                history = repo.list_history(project_id, from_time=from_time, to_time=to_time, source="manual")
+                affected_unavailable = True
         except PyMongoError as exc:
             raise errors.service_unavailable("Could not read the coverage database.") from exc
 
-        return Response([_serialize_history_point(snapshot) for snapshot in history])
+        points = [_serialize_history_point(snapshot) for snapshot in history]
+        if request.query_params.get("include_availability") == "true":
+            return Response({"points": points, "affected_unavailable": affected_unavailable})
+        response = Response(points)
+        if affected_unavailable:
+            response["X-Affected-Unavailable"] = "true"
+        return response
 
 
 class CoverageSnapshotDetailView(CoverageApiView):
