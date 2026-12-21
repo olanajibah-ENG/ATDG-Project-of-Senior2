@@ -1,4 +1,5 @@
 from django.conf import settings
+import pytest
 from core_ai.services.affected_tests.generation import generation_candidates
 
 
@@ -32,6 +33,7 @@ def test_internal_generation_job_uses_billing_owner_and_run_limit(monkeypatch):
     monkeypatch.setattr(generation_adapter, "generation_authorized", lambda _: True)
     jobs, reader, enqueue = Mock(), Mock(), Mock()
     reader.files_of_version.return_value = []
+    jobs.get.return_value = None
     jobs.create_or_replay.side_effect = lambda job: (job, True)
     handoff = {"project_id": "p", "run_id": "r", "attempt_number": 1, "branch_sequence": 1,
                "head_version": 2, "billing_user_id": 42}
@@ -63,6 +65,7 @@ def test_f4_job_suppresses_snapshot_only():
 
 def test_recovered_attempt_reuses_the_consumed_run_budget(monkeypatch):
     from unittest.mock import Mock
+    from datetime import datetime
     import pytest
     from core_ai.services.affected_tests import generation_adapter
     from core_ai.services.test_generation.repo import InMemoryJobRepo
@@ -85,6 +88,63 @@ def test_recovered_attempt_reuses_the_consumed_run_budget(monkeypatch):
     assert enqueue.call_args.args[0] == job_id
     assert jobs.get(job_id)["llm_requests"] == 1
     assert not jobs.reserve(job_id, "second-request", 1)
+    jobs.request_cancellation(job_id, datetime.utcnow())
+    jobs.finish_cancellation(job_id, {})
+    outcome = generation_adapter.ensure_generation({**handoff, "attempt_number": 2}, candidates,
+                                                   jobs=jobs, reader=reader, enqueue=enqueue)
+    assert outcome["error"]["code"] == "request_limit_reached"
+    assert outcome["f4_generation_job_ids"] == [job_id]
+
+
+def test_recovered_attempt_can_generate_with_remaining_budget(monkeypatch):
+    import os
+    from datetime import datetime
+    from uuid import uuid4
+    from unittest.mock import Mock
+    from pymongo import MongoClient
+    import pytest
+    from core_ai.services.affected_tests import generation_adapter
+    from core_ai.services.test_generation.repo import MongoJobRepo
+
+    url = os.environ.get("F4_TEST_MONGO_URI")
+    if not url:
+        pytest.skip("Requires an isolated test MongoDB")
+    mongo = MongoClient(url, serverSelectionTimeoutMS=5000)
+    db = mongo[f"f4_generation_recovery_{uuid4().hex}"]
+    monkeypatch.setattr(settings, "F4_GENERATION_ENABLED", True)
+    monkeypatch.setattr(settings, "F4_MODEL_REQUEST_LIMIT", 3)
+    monkeypatch.setattr(generation_adapter, "generation_authorized", lambda _: True)
+    jobs, reader, enqueue = MongoJobRepo(db.jobs), Mock(), Mock()
+    reader.files_of_version.return_value = []
+    handoff = {"project_id": "p", "run_id": "r", "attempt_number": 1,
+               "branch_sequence": 1, "head_version": 2, "billing_user_id": 42}
+    candidates = [{"unit_id": "a.py::f", "level": "unit"}]
+    try:
+        with pytest.raises(generation_adapter.GenerationPending):
+            generation_adapter.ensure_generation(handoff, candidates, jobs=jobs, reader=reader, enqueue=enqueue)
+        first_id = enqueue.call_args.args[0]
+        assert jobs.reserve(first_id, "request-1", 3)
+        jobs.request_cancellation(first_id, datetime.utcnow())
+        jobs.finish_cancellation(first_id, {})
+
+        monkeypatch.setattr(settings, "F4_MODEL_REQUEST_LIMIT", 5)
+        resumed = {**handoff, "attempt_number": 2}
+        with pytest.raises(generation_adapter.GenerationPending):
+            generation_adapter.ensure_generation(resumed, candidates, jobs=jobs, reader=reader, enqueue=enqueue)
+        second_id = enqueue.call_args.args[0]
+        assert second_id != first_id
+        assert jobs.get(second_id)["max_model_requests"] == 2
+        assert jobs.get(second_id)["f4_run_identity"]["attempt_number"] == 2
+        assert jobs.reserve(second_id, "request-2", 2)
+        assert jobs.reserve(second_id, "request-3", 2)
+        assert not jobs.reserve(second_id, "request-4", 2)
+        jobs.update(second_id, {"status": "completed_with_issues"})
+        outcome = generation_adapter.ensure_generation(resumed, candidates, jobs=jobs, reader=reader, enqueue=enqueue)
+        assert outcome["f4_generation_job_ids"] == [first_id, second_id]
+        assert sum(job["llm_requests"] for job in db.jobs.find()) == 3
+    finally:
+        mongo.drop_database(db.name)
+        mongo.close()
 
 
 def test_f1_gateway_attributes_internal_billing_owner_without_jwt(monkeypatch):
@@ -100,7 +160,11 @@ def test_f1_gateway_attributes_internal_billing_owner_without_jwt(monkeypatch):
                       purpose="generate", job_id="job", record_id="record", attempt=1) == response
         assert gateway.return_value.call_model_ex.call_args.kwargs["owner_id"] == "42"
 
-def test_general_execution_continues_after_generation_quota_stop(monkeypatch):
+@pytest.mark.parametrize("job_outcome, detail", [
+    ({"status": "blocked_quota"}, "quota_blocked"),
+    ({"status": "failed", "error": {"code": "environment_error"}}, "environment_error"),
+])
+def test_general_execution_continues_after_generation_quota_stop(monkeypatch, job_outcome, detail):
     from unittest.mock import Mock, patch
     from core_ai.services.affected_tests.runner import run_general
 
@@ -124,12 +188,12 @@ def test_general_execution_continues_after_generation_quota_stop(monkeypatch):
             patch("core_ai.services.affected_tests.runner.prepare_suite", return_value=(
                 {"work_items": work}, impact, [compatible], [], [])), \
             patch("core_ai.services.affected_tests.runner.ensure_generation",
-                  return_value={"job_id": "f4-generation", "status": "blocked_quota"}):
+                  return_value={"job_id": "f4-generation", **job_outcome}):
         run_general(handoff, client=client, staging=staging, execute=execute)
     execute.assert_called_once()
     assert staging.stage.call_args.args[1]["selected_records"] == [compatible]
     assert staging.stage.call_args.args[1]["generation"]["skipped_levels"][0]["reason"] == "quota_skipped"
-    assert staging.stage.call_args.args[1]["generation"]["skipped_levels"][0]["reason_detail"] == "quota_blocked"
+    assert staging.stage.call_args.args[1]["generation"]["skipped_levels"][0]["reason_detail"] == detail
 
 
 def test_generation_skip_reports_actual_f1_limit_and_keeps_disabled_level():

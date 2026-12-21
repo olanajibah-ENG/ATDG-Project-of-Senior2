@@ -14,6 +14,10 @@ Source readiness requires every file in the pinned manifest to be stored. Analys
 
 Return 202 with `affected_run_id` and attempt number for accepted work. A handoff for an existing attempt reuses its identity. A live claim or committed stage outcome prevents duplicate execution. If the current active attempt has pending work and no live claim, a UPM-authorized redispatch schedules the unfinished work again under the same attempt. Carry the durable `redispatch_id` on recovery handoffs as the enqueue idempotency key. Retry the same ID safely and let a later distinct redispatch ID recover a task lost after acknowledgement. Stage claims arbitrate execution if messages race. Reject a conflicting or stale claim with 409. Return JSON errors with `code` and `message`: 400 `invalid_request`, 403 `invalid_service_credentials` (existing AI service permission), 409 `stale_branch_sequence`, `stale_attempt` or `handoff_conflict`, and 503 `control_unavailable` or `enqueue_unavailable`. Never return a webhook secret or SCM credential.
 
+## Internal generation budget
+
+Use the F1 job repository and acceptance pipeline, with one deterministic internal job identity per F4 attempt. Preserve the legacy run-scoped job ID for the first attempt and for existing stored jobs. Before allocating a later job, wait until each older generation job has reached an F1 terminal status. Requeue a stale active job so F1 can finalize its cancellation. The first generation job pins the run request ceiling, and a later lower configured limit may reduce it. Subtract the durable model reservations consumed by earlier jobs before assigning the current job's ceiling. Never reopen a terminal F1 job or reset its counters. The current attempt's generation evidence can reference accepted records from earlier jobs under the same run. All calls still use the authorized numeric billing owner and the shared F5 gateway.
+
 ## Project endpoints
 
 | Method and path under `/api/analysis/tests/projects/{pid}` | Successful response |

@@ -61,6 +61,27 @@ class RecoveryTests(TestCase):
         StageClaim.objects.filter(pk=claim["claim_id"]).update(lease_expires_at=now - timedelta(seconds=1))
         self.assertIsNotNone(self.stall(now))
 
+    @override_settings(F4_MAX_ATTEMPTS=3)
+    def test_transient_failures_exhaust_attempt_budget_once(self):
+        for number in (1, 2, 3):
+            fail_attempt(self.binding.pk, self.run.pk, number, 1, "worker_lost")
+            self.run.refresh_from_db()
+            if number < 3:
+                self.assertEqual(self.run.status, "recovery_pending")
+                AffectedRun.objects.filter(pk=self.run.pk).update(recovery_not_before=timezone.now() - timedelta(seconds=1))
+                self.binding.refresh_from_db()
+                recovered, created = admit_verified_head(self.binding.pk, "a" * 40,
+                                                         self.binding.control_revision, origin="reconciliation")
+                self.assertTrue(created)
+                self.assertEqual(recovered.current_attempt, number + 1)
+        self.assertEqual(self.run.status, "failed")
+        self.assertEqual(self.run.reason, "attempt_limit_reached")
+        self.assertEqual(self.run.attempts.count(), 3)
+        self.binding.refresh_from_db()
+        _, created = admit_verified_head(self.binding.pk, "a" * 40, self.binding.control_revision, origin="reconciliation")
+        self.assertFalse(created)
+        self.assertEqual(ControlIntent.objects.filter(run=self.run, kind="notification").count(), 1)
+
     @patch("core_upm.celery_tasks.affected_tasks.GitHubService")
     def test_reconciler_recovers_current_head_after_failure(self, github):
         fail_attempt(self.binding.pk, self.run.pk, 1, 1, "sandbox_unavailable")

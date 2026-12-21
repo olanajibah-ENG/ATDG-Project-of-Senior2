@@ -81,8 +81,9 @@ def run_general(handoff, *, client=None, staging=None, execute=execute_general):
     try:
         result = execute(handoff, baseline)
         if generation_job and initial_generation:
+            generation_job_ids = generation_job.get("f4_generation_job_ids", [generation_job["job_id"]])
             generated = [record for record in result["selected_records"]
-                         if record["job_id"] == generation_job["job_id"]]
+                         if record["job_id"] in generation_job_ids]
             result["generation"]["plan"] = initial_generation["plan"]
             result["generation"]["candidates"] = initial_generation["candidates"]
             result["generation"]["generated_records"] = generated
