@@ -183,6 +183,18 @@ class TreeSitterProcessor(ILanguageProcessorStrategy):
         except Exception as e:
             return {"ast_tree": None, "code_content": code_content, "language": self.file_type, "error": str(e)}
 
+    def ast_for_storage(self, ast_data: Dict[str, Any]) -> Dict[str, Any]:
+        # Native Tree-sitter objects are needed during analysis but cannot be
+        # encoded by MongoDB. Keep source and bounded root metadata for storage.
+        tree = ast_data.get("ast_tree")
+        if tree is None:
+            return ast_data
+        root = tree.root_node
+        return {**ast_data, "ast_tree": {"node_type": root.type,
+                                         "start_byte": root.start_byte, "end_byte": root.end_byte,
+                                         "named_child_count": root.named_child_count,
+                                         "has_error": root.has_error}}
+
     def extract_features(self, ast_data: Dict[str, Any]) -> Dict[str, Any]:
         tree = ast_data.get("ast_tree")
         code_content = ast_data.get("code_content", "")

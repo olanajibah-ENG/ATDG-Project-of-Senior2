@@ -409,6 +409,7 @@ if F4_MODEL_REQUEST_LIMIT < 0:
 
 F4_UPM_CONTROL_KEY = os.environ.get("INTERNAL_SERVICE_KEY", "dev-internal-key-change-in-prod" if DEBUG else "")
 F4_CONTROL_TIMEOUT_SECONDS = _f4_positive_int("F4_CONTROL_TIMEOUT_SECONDS", 10)
+F4_MAX_SOURCE_REQUEST_BYTES = _f4_positive_int("F4_MAX_SOURCE_REQUEST_BYTES", 32 * 1024 * 1024)
 F4_STAGED_PAYLOADS_COLLECTION = "f4_staged_payloads"
 
 # P1A internal fixture. Empty configuration leaves execution disabled.

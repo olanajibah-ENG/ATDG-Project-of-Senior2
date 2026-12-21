@@ -282,7 +282,8 @@ def resolve_calls(project_graph, file_graphs):
     index = _Index(file_graphs)
     node_ids = {n["id"] for n in project_graph["nodes"]}
     class_ids = {n["id"] for n in project_graph["nodes"] if n.get("type") == "class"}
-    edges = list(project_graph["edges"])
+    replacements = {}
+    resolved_edges = []
 
     for fg in file_graphs:
         path = fg["path"]
@@ -297,18 +298,25 @@ def resolve_calls(project_graph, file_graphs):
             targets, handled = resolved
             uid = qualify(path, f"{class_name}.{name}" if class_name else name)
             constructors = {t.rsplit(".__init__", 1)[0] for t in targets if t.endswith(".__init__")}
+            handled_names, constructor_classes = replacements.setdefault(uid, (set(), set()))
+            handled_names.update(handled)
+            constructor_classes.update(constructors)
+            resolved_edges.extend({"from": uid, "to": t, "relation": "calls", "confidence": "EXTRACTED",
+                                   "resolved_by": "core_ai.services.test_generation"} for t in targets)
 
-            def superseded(edge):
-                if edge.get("relation") != "calls" or edge.get("from") != uid:
-                    return False
-                to = edge.get("to") or ""
-                if to.startswith("ext."):
-                    return to[4:] in handled
-                return to in class_ids and to in constructors
+    # Apply the recorded replacements once, preserving original edge order and
+    # the deterministic order of newly resolved edges.
+    def superseded(edge):
+        replacement = replacements.get(edge.get("from"))
+        if edge.get("relation") != "calls" or replacement is None:
+            return False
+        handled, constructors = replacement
+        to = edge.get("to") or ""
+        if to.startswith("ext."):
+            return to[4:] in handled
+        return to in class_ids and to in constructors
 
-            edges = [e for e in edges if not superseded(e)]
-            edges += [{"from": uid, "to": t, "relation": "calls", "confidence": "EXTRACTED",
-                       "resolved_by": "core_ai.services.test_generation"} for t in targets]
+    edges = [edge for edge in project_graph["edges"] if not superseded(edge)] + resolved_edges
 
     # A graph must be well formed: an edge whose end is not a node is dropped and counted.
     kept = [e for e in edges if e.get("from") in node_ids and e.get("to") in node_ids]

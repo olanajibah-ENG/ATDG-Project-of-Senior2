@@ -30,9 +30,7 @@ class GenericProcessor(ILanguageProcessorStrategy):
         logger.info(f"[GenericProcessor] Regex fallback for file_type='{file_type}'")
 
     def parse_source_code(self, code_content: str) -> Dict[str, Any]:
-        if not code_content or not code_content.strip():
-            return {"ast_tree": None, "code_content": "", "language": self.file_type, "error": "Empty file"}
-        return {"ast_tree": None, "code_content": code_content, "language": self.file_type}
+        return {"ast_tree": None, "code_content": code_content or "", "language": self.file_type}
 
     def extract_features(self, ast_data: Dict[str, Any]) -> Dict[str, Any]:
         code  = ast_data.get("code_content", "")
