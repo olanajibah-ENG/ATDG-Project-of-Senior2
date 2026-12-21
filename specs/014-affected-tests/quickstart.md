@@ -20,6 +20,8 @@ docker compose exec -T ai_web python -m pytest core_ai/tests/test_generation -q 
 
 Use pytest for the AI test-generation suite, which uses pytest fixtures. The development dependencies installed in a running container need reinstalling after recreation. Record passed, failed and skipped counts. Run a separate smoke through the real Docker sandbox executor and verify execution, JUnit and coverage output. The test-generation suite can use fake sandbox executors. The quickstart fixture uses no real GitHub, model, or email calls.
 
+For Redis and Mongo recovery regressions, use isolated disposable instances and set `F4_AI_RECOVERY_BROKER_URL` to the empty AI Celery broker, alongside `F4_TEST_MONGO_URI`. Set `F4_RECOVERY_BROKER_TEST_URL` to a separate empty UPM broker and use a disposable MySQL database. The AI test deliberately removes its acknowledged fixture task from `test_sandbox`; the UPM test simulates losing an acknowledged source handoff. Never run these failure-injection tests against shared worker queues.
+
 ## Validation Scenarios
 
 | Scenario | Exercise and expected result |

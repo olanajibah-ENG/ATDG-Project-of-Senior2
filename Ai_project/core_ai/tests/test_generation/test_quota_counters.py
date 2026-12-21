@@ -500,6 +500,15 @@ def test_f4_internal_generation_uses_live_quota_and_usage_ledger(
         assert [(entry["owner_id"], entry["status"]) for entry in entries] == [("42", "ok"), ("42", "quota_blocked")]
         key, = list(redis_client.scan_iter(f"{prefix}:day:*"))
         assert usage(redis_client, key) == {"requests": "1", "input_tokens": "11", "output_tokens": "22"}
+
+        from core_ai.ai_engine.errors import AdmissionUnavailable, GatewayUnavailable
+        resolver.resolve.side_effect = GatewayUnavailable("fixture quota enforcement unavailable")
+        with pytest.raises(AdmissionUnavailable):
+            default_client(owner_id=owner)("system", "unavailable enforcement", model="fixture/model",
+                                           temperature=0, max_tokens=30, purpose="generate", job_id=job_id,
+                                           record_id="third", attempt=1)
+        provider.assert_called_once()
+        assert resolver.resolve.call_args.args == ("42",)
     finally:
         mongo.drop_database(db.name)
         mongo.close()
