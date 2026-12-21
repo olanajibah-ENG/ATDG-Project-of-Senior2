@@ -51,7 +51,7 @@ python manage.py test notifications.test_f4_summaries -v 2
 - نجح اختبار عامل AI فعلي في Celery على خدمات UPM وRedis وMySQL وMongo مؤقتة. أنهى العامل الأول تشغيل sandbox فعلياً ثم أُوقف بالقوة قبل commit. لم تظهر أي نتيجة منشورة. بعد انتهاء lease أُعيدت جدولة المهمة على عامل بديل حمل claim generation 2 ضمن attempt 1، وأعاد تشغيل sandbox ونشر manifest وحيدة بتغطية 100%. الأمر: `python -m pytest core_ai/tests/affected_tests/test_fixture_runner.py::test_real_celery_worker_death_after_sandbox -q -s --tb=short -p no:cacheprovider` مع `F4_LIVE_WORKER_RECOVERY` وبيانات بيئة الاختبار المعزولة. النتيجة: اختبار ناجح وصفر فشل، خلال 91.95 ثانية. إعادة الجدولة في هذا السيناريو نفذها الاختبار، ويغطي اختبار UPM السابق عمل sweep الفعلي.
 - نجحت 11 حالة تحقق إضافية لقراءة المحاولات المعلقة وتوثيق أسباب تخطي التوليد، تشمل سقف الطلبات ورفض quota دون تعطيل تشغيل الاختبارات الموجودة.
 
-## القبول المتبقي
+## القبول المتبقي عند مرحلة الدمج الأولى
 
 - جرى التحقق من تجربتي الخدمات الحية المنفصلتين على commit الدمج. بقي ربط الاستعادة من Beat بتوقف عامل AI ضمن سيناريو واحد واختبار فقدان عامل التوليد.
 - تمت تجربة GitHub الفعلية للقراءة فقط على الريبو الحالي بتفويض المستخدم. بقي اختبار تسليم webhook حقيقي على binding مفعّل تجريبياً، ومعايرة أزمنة الانتظار والعتبات.
@@ -98,3 +98,30 @@ python manage.py test notifications.test_f4_summaries -v 2
 - استعادة التوليد تخلق F1 job جديداً بعد إنهاء السابق مع حفظ سقف طلبات النموذج. في Mongo الفعلي استُهلك طلب من أصل ثلاثة، وأُعيد التوليد بطلبين متبقيين، ورُفض الرابع رغم رفع الإعداد. اختبار F5 أثبت رفض الاتصال بالمزود عند استنفاد الحصة أو تعذر التحقق منها.
 
 أُغلقت T002 وT004 وT006 وT019 وT026 من ناحية القبول التقني المعزول. بقيت T010 لتأكيد قدرة الفريق والتواريخ، وT032 للتحقق بعد الدمج. التفعيل الفعلي وطلبات مزود النموذج وSMTP خارج هذا القبول حسب قرار المستخدم.
+
+## القبول النهائي للباك إند على development
+
+مرجع التحقق النهائي هو commit الدمج `6e0c459bb6e12eafa796ff1062b92c3a6f73ee63` من PR #12. انشغلت الاختبارات من worktree نظيف على هذا المرجع، وليس من تعديلات مجلد العمل. تتطابق شجرة الكود مع نسخة PR #12.
+
+| مجموعة التحقق | ناجح | فاشل |
+| --- | ---: | ---: |
+| AI، المجموعة المختارة في Docker | 695 | 0 |
+| UPM، MySQL وRedis فعليان مؤقتان | 44 | 0 |
+| Notification Service | 5 | 0 |
+| نشر fixture عبر UPM وMongo وsandbox فعلي | 1 | 0 |
+| إيقاف عامل Celery واستعادة claim على عامل بديل | 1 | 0 |
+| **المجموع** | **746** | **0** |
+
+نجحت ثمانية subtests إضافية. الاختباران المتخطيان في المجموعة العامة نُفذا منفصلين على commit الدمج نفسه ونجحا. نجحت migrations UPM على قاعدة MySQL مؤقتة جديدة حتى `0020_f4_tombstone`. جرى التحقق من نشر manifest واحدة مؤهلة لتكون baseline وتغطية 100% في fixture الصغيرة، ومن استعادة عامل توقف بعد تنفيذ sandbox وقبل النشر باستخدام claim generation 2 مع بقاء نفس attempt ونشر manifest واحدة. أُزيلت الحاويات والشبكات وقواعد الاختبار المؤقتة بعد التشغيل.
+
+أوامر الاختبارات النهائية داخل الحاويات المؤقتة:
+
+```sh
+python -m pytest core_ai/tests/affected_tests core_ai/tests/test_generation core_ai/tests/test_coverage_membership.py core_ai/tests/test_folder_upload_versions.py core_ai/tests/test_module_functions.py core_ai/tests/test_python_normalization.py -q -ra --tb=short -p no:cacheprovider
+python manage.py test core_upm.tests_f4 -v 1
+python manage.py test notifications.test_f4_summaries -v 1
+python -m pytest core_ai/tests/affected_tests/test_fixture_runner.py::test_real_fixture_publication -q -s --tb=short -p no:cacheprovider
+python -m pytest core_ai/tests/affected_tests/test_fixture_runner.py::test_real_celery_worker_death_after_sandbox -q -s --tb=short -p no:cacheprovider
+```
+
+**النتيجة:** القبول التقني للباك إند مكتمل، وأُغلقت T032. اعتُمدت تقديرات الجهد الموجودة في الخطة مع تأجيل تحديد فريق وموعد تشغيل الإنتاج إلى مرحلة النشر (T010). التفعيل على GitHub الحقيقي وموفر النموذج وSMTP ما زال مؤجلاً حسب القرار المعتمد، فيما بقي الفرونت خارج نطاق التغيير. لم تطبق أي migrations على بيانات الإنتاج ولم تُرسل طلبات إلى نموذج أو بريد حقيقي.
