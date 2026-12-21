@@ -97,6 +97,11 @@ services:
       - MONGO_HOST=mongodb
       - MONGO_PORT=27017
       - MONGO_DB_NAME=${MONGO_DB_NAME:-ai_mongodb_db}
+      - UPM_INTERNAL_URL=${UPM_INTERNAL_URL:-http://web:8000}
+      - INTERNAL_SERVICE_KEY=${INTERNAL_SERVICE_KEY:-dev-internal-key-change-in-prod}
+      - F4_GENERAL_EXECUTION_ENABLED=${F4_GENERAL_EXECUTION_ENABLED:-false}
+      - F4_FIXTURE_PROJECT_ID=${F4_FIXTURE_PROJECT_ID:-}
+      - F4_FIXTURE_RECORD_ID=${F4_FIXTURE_RECORD_ID:-}
       - SECRET_KEY=${AI_DJANGO_SECRET_KEY}
       - DEBUG=${AI_DJANGO_DEBUG}
       - ALLOWED_HOSTS=${AI_DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,0.0.0.0,ai_django_app,ai_web,upm_django_app,upm_api_gateway,nginx}
@@ -156,7 +161,9 @@ services:
       - DJANGO_SETTINGS_MODULE=Ai_project.settings
       - MONGO_HOST=mongodb
       - MONGO_PORT=27017
-      - MONGO_DB_NAME=ai_mongodb_db
+      - MONGO_DB_NAME=${MONGO_DB_NAME:-ai_mongodb_db}
+      - UPM_INTERNAL_URL=${UPM_INTERNAL_URL:-http://web:8000}
+      - INTERNAL_SERVICE_KEY=${INTERNAL_SERVICE_KEY:-dev-internal-key-change-in-prod}
       - SECRET_KEY=${AI_DJANGO_SECRET_KEY}
       - DEBUG=${AI_DJANGO_DEBUG}
       - ALLOWED_HOSTS=localhost,127.0.0.1,0.0.0.0
@@ -185,7 +192,7 @@ services:
     command: ["true"]
     restart: "no"
 
-  # ── Feature 1, S3: the ONLY component that starts containers (Docker socket). No .env, no keys. ──
+  # ── Feature 1, S3: the only component that starts containers (Docker socket). F4 receives only its internal control credential. ──
   testgen_sandbox_worker:
     build: ./Ai_project
     container_name: ai_testgen_sandbox_worker
@@ -199,11 +206,24 @@ services:
       - DEBUG=True
       - MONGO_HOST=mongodb
       - MONGO_PORT=27017
-      - MONGO_DB_NAME=ai_mongodb_db
+      - MONGO_DB_NAME=${MONGO_DB_NAME:-ai_mongodb_db}
       - REDIS_HOST=ai_redis
       - CELERY_BROKER_URL=redis://ai_redis:6379/0
       - CELERY_RESULT_BACKEND=redis://ai_redis:6379/0
       - TESTGEN_SANDBOX_IMAGE=autotest-sandbox:py3.10-s4
+      - UPM_INTERNAL_URL=${UPM_INTERNAL_URL:-http://web:8000}
+      - INTERNAL_SERVICE_KEY=${INTERNAL_SERVICE_KEY:-dev-internal-key-change-in-prod}
+      - F4_GENERAL_EXECUTION_ENABLED=${F4_GENERAL_EXECUTION_ENABLED:-false}
+      - F4_GENERATION_ENABLED=${F4_GENERATION_ENABLED:-false}
+      - F4_GENERATION_LEVELS=${F4_GENERATION_LEVELS:-unit}
+      - F4_MODEL_REQUEST_LIMIT=${F4_MODEL_REQUEST_LIMIT:-0}
+      - F4_AFFECTED_UNIT_PERCENT=${F4_AFFECTED_UNIT_PERCENT:-50}
+      - F4_UNRESOLVED_CALL_PERCENT=${F4_UNRESOLVED_CALL_PERCENT:-25}
+      - F4_UNRESOLVED_CALL_MINIMUM=${F4_UNRESOLVED_CALL_MINIMUM:-3}
+      - F4_ORPHAN_GRACE_SECONDS=${F4_ORPHAN_GRACE_SECONDS:-604800}
+      - F4_CONTROL_TIMEOUT_SECONDS=${F4_CONTROL_TIMEOUT_SECONDS:-10}
+      - F4_FIXTURE_PROJECT_ID=${F4_FIXTURE_PROJECT_ID:-}
+      - F4_FIXTURE_RECORD_ID=${F4_FIXTURE_RECORD_ID:-}
     depends_on:
       mongodb:
         condition: service_started
