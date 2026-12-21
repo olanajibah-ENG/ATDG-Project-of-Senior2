@@ -52,7 +52,7 @@ Technical scope selected on 2026-12-18 under the user's delegated design decisio
 
 Ship the internal P1A slice first. Retain binding sequence, run/attempt control, stage claims, transactional manifest publication, P1B recovery, P2/P3 execution and P5 coverage and notification guarantees in the release. Include F4-specific receiver idempotency and ambiguous SMTP handling. Keep the outbox scoped to F4 handoff, cleanup and terminal intent. F4 generation remains off until T002 verifies F5 and an authorized positive budget is configured. Keep the default unit-only generation policy. Public rollout remains gated by T032.
 
-Use staggered polling and rate-limit backoff. T006 determines whether ETag is necessary for the observed API budget; defer its optimization when that budget is met without conditional requests. Preserve the publication fence and the 503 behavior for mixed or affected F3 reads.
+Use staggered polling and rate-limit backoff. T006 determines whether ETag is necessary for the observed API budget; defer its optimization when that budget is met without conditional requests. Preserve the publication fence and 503 for explicit affected F3 reads. After project membership is verified, mixed history may return manual points with the availability indicator defined in the AI contract.
 
 ### T010 Estimate and Dependencies
 
@@ -65,7 +65,7 @@ Use staggered polling and rate-limit backoff. T006 determines whether ETag is ne
 | Integration and release validation | 4–6 | Cross-service fixtures, race tests and rollout verification |
 | Total | 27–44 | Parallel work where contracts permit |
 
-With two effective full-time engineers and timely coordination, allow approximately 3–5 calendar weeks; with one, approximately 6–9 weeks. These are planning estimates, not committed dates. T010 still requires confirmation of available capacity, release ownership and acceptance of the target dates. T008 and T009 technical selections are recorded in the AI contract; independent service-owner agreement has not been asserted.
+With two effective full-time engineers and timely coordination, allow approximately 3–5 calendar weeks; with one, approximately 6–9 weeks. These are planning estimates, not committed dates. T010 still requires confirmation of available capacity, release ownership and acceptance of the target dates. The user confirmed delegated service-owner authority and approved the T008/T009 contracts, including the revised mixed-history fallback. The selected release scope is the full implemented backend, with public enablement, actual provider generation and SMTP deferred until their production configuration has been validated. T010 still lacks confirmed team capacity and release dates.
 
 ## Settings and Rollout
 

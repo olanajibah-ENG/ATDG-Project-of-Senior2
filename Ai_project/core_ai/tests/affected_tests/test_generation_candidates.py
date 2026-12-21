@@ -61,6 +61,32 @@ def test_f4_job_suppresses_snapshot_only():
     assert repo.update.call_args.args[1]["snapshot_id"] is None
 
 
+def test_recovered_attempt_reuses_the_consumed_run_budget(monkeypatch):
+    from unittest.mock import Mock
+    import pytest
+    from core_ai.services.affected_tests import generation_adapter
+    from core_ai.services.test_generation.repo import InMemoryJobRepo
+
+    monkeypatch.setattr(settings, "F4_GENERATION_ENABLED", True)
+    monkeypatch.setattr(settings, "F4_MODEL_REQUEST_LIMIT", 1)
+    monkeypatch.setattr(generation_adapter, "generation_authorized", lambda _: True)
+    jobs, reader, enqueue = InMemoryJobRepo(), Mock(), Mock()
+    reader.files_of_version.return_value = []
+    handoff = {"project_id": "p", "run_id": "r", "attempt_number": 1,
+               "branch_sequence": 1, "head_version": 2, "billing_user_id": 42}
+    candidates = [{"unit_id": "a.py::f", "level": "unit"}]
+    with pytest.raises(generation_adapter.GenerationPending):
+        generation_adapter.ensure_generation(handoff, candidates, jobs=jobs, reader=reader, enqueue=enqueue)
+    job_id = enqueue.call_args.args[0]
+    assert jobs.reserve(job_id, "first-request", 1)
+    with pytest.raises(generation_adapter.GenerationPending):
+        generation_adapter.ensure_generation({**handoff, "attempt_number": 2}, candidates,
+                                             jobs=jobs, reader=reader, enqueue=enqueue)
+    assert enqueue.call_args.args[0] == job_id
+    assert jobs.get(job_id)["llm_requests"] == 1
+    assert not jobs.reserve(job_id, "second-request", 1)
+
+
 def test_f1_gateway_attributes_internal_billing_owner_without_jwt(monkeypatch):
     from unittest.mock import patch
     from core_ai.services.test_generation.llm_facade import default_client
