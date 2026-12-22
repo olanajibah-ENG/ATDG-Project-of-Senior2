@@ -363,7 +363,7 @@
 
 .dashboard.light .cd-grade.C {
   background: #fef3c7;
-  color: #d97706;
+  color: #92400e;
   border-color: #fcd34d;
 }
 
@@ -470,7 +470,7 @@
 
 .dashboard.light .stat-badge.stat-mod {
   background: #fef3c7;
-  color: #d97706;
+  color: #92400e;
 }
 
 .dashboard.light .diff-file-container {
@@ -569,7 +569,7 @@
 
 .dashboard.light .uml2-h-modified {
   background: #fef3c7;
-  color: #d97706;
+  color: #92400e;
 }
 
 .dashboard.light .uml2-member {
@@ -622,7 +622,7 @@
 
 .dashboard.light .cd-badge.high {
   background: #fef3c7;
-  color: #d97706;
+  color: #92400e;
   border: 1px solid #fcd34d;
 }
 

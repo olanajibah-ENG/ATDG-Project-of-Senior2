@@ -267,7 +267,7 @@
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: #ffffff ;
-  background: linear-gradient(135deg, var(--uds-secondary) 0%, var(--uds-primary) 100%);
+  background: linear-gradient(135deg, #0e7490 0%, var(--uds-primary) 100%);
   border-bottom: none;
   white-space: nowrap;
 }

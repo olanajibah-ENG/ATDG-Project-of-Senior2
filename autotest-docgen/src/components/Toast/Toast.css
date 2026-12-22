@@ -65,29 +65,20 @@
 }
 
 /* Dark Mode Support */
-@media (prefers-color-scheme: dark) {
-  .toast {
+/* was @media (prefers-color-scheme: dark): now follows the app theme (html.dark) */html.dark .toast {
     background: #1f2937;
     color: #f9fafb;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-  }
-
-  .toast-success {
+  }html.dark .toast-success {
     background: linear-gradient(135deg, #064e3b 0%, #1f2937 100%);
-  }
-
-  .toast-error {
+  }html.dark .toast-error {
     background: linear-gradient(135deg, #7f1d1d 0%, #1f2937 100%);
-  }
-
-  .toast-warning {
+  }html.dark .toast-warning {
     background: linear-gradient(135deg, #78350f 0%, #1f2937 100%);
-  }
-
-  .toast-info {
+  }html.dark .toast-info {
     background: linear-gradient(135deg, #1e3a8a 0%, #1f2937 100%);
   }
-}
+
 
 /* Toast Content */
 .toast-content {
@@ -119,23 +110,16 @@
 }
 
 /* Dark mode icon colors */
-@media (prefers-color-scheme: dark) {
-  .toast-icon-success {
+/* was @media (prefers-color-scheme: dark): now follows the app theme (html.dark) */html.dark .toast-icon-success {
     color: #34d399;
-  }
-
-  .toast-icon-error {
+  }html.dark .toast-icon-error {
     color: #f87171;
-  }
-
-  .toast-icon-warning {
+  }html.dark .toast-icon-warning {
     color: #fbbf24;
-  }
-
-  .toast-icon-info {
+  }html.dark .toast-icon-info {
     color: #60a5fa;
   }
-}
+
 
 /* Toast Message */
 .toast-message {
@@ -178,16 +162,13 @@
 }
 
 /* Dark mode close button */
-@media (prefers-color-scheme: dark) {
-  .toast-close {
+/* was @media (prefers-color-scheme: dark): now follows the app theme (html.dark) */html.dark .toast-close {
     color: #9ca3af;
-  }
-
-  .toast-close:hover {
+  }html.dark .toast-close:hover {
     background: rgba(255, 255, 255, 0.1);
     color: #f3f4f6;
   }
-}
+
 
 /* Responsive Design */
 @media (max-width: 640px) {

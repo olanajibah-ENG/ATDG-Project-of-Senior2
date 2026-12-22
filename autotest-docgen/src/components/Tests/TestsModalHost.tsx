@@ -23,6 +23,7 @@ import ProjectPickerView from './ProjectPickerView';
 import NewRunView from './NewRunView';
 import HistoryView from './HistoryView';
 import JobView from './JobView';
+import CoverageHistoryView from './CoverageHistoryView';
 import AffectedRunsPanel from './AffectedRunsPanel';
 
 export interface TestsProject {
@@ -42,6 +43,7 @@ type Screen =
   | { name: 'picker' }
   | { name: 'newRun'; project: TestsProject }
   | { name: 'history'; project: TestsProject }
+  | { name: 'coverage'; project: TestsProject }
   | { name: 'affected'; project: TestsProject }
   | { name: 'job'; projectId: string; jobId: string };
 
@@ -96,6 +98,7 @@ const TestsModalHost: React.FC<Props> = ({ request, projects, projectsLoading, o
           canGenerate={canGenerate}
           onTest={(p) => setScreen({ name: 'newRun', project: p })}
           onTested={openHistory}
+          onCoverage={(p) => setScreen({ name: 'coverage', project: p })}
           onAffected={(p) => setScreen({ name: 'affected', project: p })}
           onCreate={onCreateProject}
           onShowAll={() => setFocus(null)}
@@ -129,8 +132,17 @@ const TestsModalHost: React.FC<Props> = ({ request, projects, projectsLoading, o
           canGenerate={canGenerate}
           onOpen={(id) => openJob(screen.project.id, id)}
           onNewRun={() => setScreen({ name: 'newRun', project: screen.project })}
+          onCoverage={() => setScreen({ name: 'coverage', project: screen.project })}
         />
       );
+      break;
+
+    case 'coverage':
+      title = t('cov.title');
+      subtitle = screen.project.title;
+      size = 'lg';
+      onBack = () => openHistory(screen.project);
+      body = <CoverageHistoryView key={screen.project.id} project={screen.project} />;
       break;
 
     case 'affected':

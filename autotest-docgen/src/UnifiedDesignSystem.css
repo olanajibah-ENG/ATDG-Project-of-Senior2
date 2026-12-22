@@ -1111,3 +1111,12 @@
 .uds-z-10 { z-index: 10; }
 .uds-z-20 { z-index: 20; }
 .uds-z-50 { z-index: 50; }
+
+/* Light themes: the cyan accent (#22D3EE) is unreadable as text on white and under white button text.
+   Use a deeper teal there; dark themes keep the bright cyan. */
+.dashboard.light, .cdp-page.light, .rd-light, .ad-light, .gfp-container.light, .fv-panel.light,
+.cts-light, .pt-tree-panel.light, .premium-hero.light, .pf-modal.light, .ptp-card.light,
+.dash-proj-card.light, .analysis-overlay.light, .fv-explanation-pane.light, .uds-light, .home-page.light {
+  --uds-secondary: #0e7490;
+  --uds-secondary-rgb: 14, 116, 144;
+}

@@ -556,7 +556,7 @@ h3,
     }
 
     .nav-link-primary {
-        background: linear-gradient(135deg, var(--uds-secondary) 0%, var(--uds-primary) 100%);
+        background: linear-gradient(135deg, #0e7490 0%, var(--uds-primary) 100%);
         color: #fff;
         border: none;
     }
@@ -654,7 +654,7 @@ h3,
         align-items: center;
         gap: 0.75rem;
         padding: 1.25rem 2.5rem;
-        background: linear-gradient(135deg, #4F46E5 0%, #7C3AED 50%, #22D3EE 100%);
+        background: linear-gradient(135deg, #4F46E5 0%, #7C3AED 50%, #0e7490 100%);
         color: #fff;
         border: none;
         border-radius: 1rem;
@@ -1429,7 +1429,7 @@ h3,
         font-family: var(--font-family-primary);
         font-weight: var(--font-weight-bold);
         line-height: var(--line-height-tight);
-        color: var(--text-primary);
+        color: inherit; /* was var(--text-primary): dark text on dark pages */
         margin-bottom: var(--spacing-md);
         position: relative;
     }
@@ -1437,24 +1437,18 @@ h3,
     h1 {
         font-size: var(--font-size-4xl);
         font-weight: var(--font-weight-extrabold);
-        background: var(--primary-gradient);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        background-clip: text;
-        text-shadow: 0 2px 10px var(--primary-glow);
+        /* removed: gradient text with an undefined gradient made every plain <h1> transparent */
     }
 
     h2 {
         font-size: var(--font-size-3xl);
         border-bottom: 3px solid transparent;
-        border-image: var(--primary-gradient) 1;
         display: inline-block;
         padding-bottom: var(--spacing-sm);
     }
 
     h3 {
         font-size: var(--font-size-2xl);
-        color: var(--primary-color);
     }
 
     h4 {
@@ -1477,35 +1471,15 @@ h3,
         color: var(--text-secondary);
     }
 
+    /* Links keep the colour of their context. (Old rules gave every link an underline bar and a hover lift,
+       and every <button> a purple gradient, a shine layer, overflow:hidden and a hover lift.) */
     a {
-        color: var(--primary-color);
+        color: inherit;
         text-decoration: none;
         transition: var(--transition-normal);
-        position: relative;
-        font-weight: var(--font-weight-medium);
     }
 
-    a::after {
-        content: "";
-        position: absolute;
-        bottom: -2px;
-        left: 0;
-        width: 0;
-        height: 2px;
-        background: var(--primary-gradient);
-        transition: var(--transition-normal);
-    }
-
-    a:hover {
-        color: var(--primary-dark);
-        transform: translateY(-1px);
-    }
-
-    a:hover::after {
-        width: 100%;
-    }
-
-    a:focus {
+    a:focus-visible {
         outline: 2px solid var(--primary-color);
         outline-offset: 2px;
         border-radius: var(--radius-sm);
@@ -1520,7 +1494,7 @@ h3,
     select,
     button {
         font-family: inherit;
-        font-size: var(--font-size-base);
+        font-size: inherit;
         transition: var(--transition-normal);
         border-radius: var(--radius-md);
     }
@@ -1531,54 +1505,15 @@ h3,
         outline: none;
         border-color: var(--primary-color);
         box-shadow: 0 0 0 3px var(--primary-glow);
-        transform: translateY(-1px);
     }
 
     button {
         cursor: pointer;
-        font-weight: var(--font-weight-medium);
-        border: none;
-        background: var(--primary-gradient);
-        color: var(--text-light);
-        padding: var(--spacing-sm) var(--spacing-lg);
-        border-radius: var(--radius-md);
-        box-shadow: var(--shadow-md);
-        transition: var(--transition-normal);
-        position: relative;
-        overflow: hidden;
-    }
-
-    button::before {
-        content: "";
-        position: absolute;
-        top: 0;
-        left: -100%;
-        width: 100%;
-        height: 100%;
-        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
-        transition: left 0.5s;
-    }
-
-    button:hover::before {
-        left: 100%;
-    }
-
-    button:hover {
-        transform: translateY(-2px);
-        box-shadow: var(--shadow-lg);
-        background: linear-gradient(135deg, var(--primary-dark) 0%, #5a2d81 100%);
-    }
-
-    button:active {
-        transform: translateY(0);
-        box-shadow: var(--shadow-md);
     }
 
     button:disabled {
         opacity: 0.6;
         cursor: not-allowed;
-        transform: none;
-        box-shadow: var(--shadow-sm);
     }
 
     /* ================================== */
@@ -1895,7 +1830,8 @@ h3,
     /* Dark Mode Support */
     /* ================================== */
 
-    @media (prefers-color-scheme: dark) {
+    /* disabled: the app has its own theme switch; following Windows' theme here repainted body/inputs/buttons on its own */
+    @media not all {
         :root {
             --text-primary: #ffffff;
             --text-secondary: #e9ecef;
@@ -1992,4 +1928,59 @@ h3,
             display: none;
         }
     }
+}
+
+/* ================================== */
+/* Colour tokens that were used but never defined (compat layer) */
+/* ================================== */
+:root {
+    --primary-color: #4F46E5;
+    --primary-dark: #4338CA;
+    --primary-hover: #4338CA;
+    --primary-glow: rgba(79, 70, 229, 0.25);
+    --secondary-color: #6b7280;
+    --secondary-hover: #4b5563;
+    --accent-color: #7C3AED;
+    --danger-color: #ef4444;
+    --white: #ffffff;
+    --text-light: #ffffff;
+}
+
+/* Document generation page */
+.premium-hero {
+    --text-dark: #1f2937;
+    --card-bg: #ffffff;
+    --light-bg: #f8fafc;
+    --dark-bg: #f8fafc;
+    --darker-bg: #eef2ff;
+    --shadow-dark: rgba(15, 23, 42, 0.10);
+    --shadow-purple: rgba(124, 58, 237, 0.30);
+    --shadow-xl: 0 20px 25px rgba(15, 23, 42, 0.12), 0 8px 10px rgba(15, 23, 42, 0.05);
+}
+.premium-hero.dark {
+    --text-dark: #f1f5f9;
+    --card-bg: #1e293b;
+    --light-bg: rgba(255, 255, 255, 0.05);
+    --dark-bg: #1e293b;
+    --darker-bg: #0f172a;
+    --shadow-dark: rgba(0, 0, 0, 0.45);
+    --secondary-color: #94a3b8;
+    --shadow-xl: 0 20px 25px rgba(0, 0, 0, 0.5), 0 8px 10px rgba(0, 0, 0, 0.35);
+}
+.premium-hero.dark .download-menu,
+.premium-hero.dark textarea.diagram-editor {
+    background: var(--card-bg);
+}
+
+/* Notifications page (no theme code of its own: follows <html>) */
+.notifications-page {
+    --bg-color: transparent;
+    --card-bg: #ffffff;
+    --text-color: #1f2937;
+    --hover-bg: #f3f4f6;
+}
+html.dark .notifications-page {
+    --card-bg: #1f2937;
+    --text-color: #f9fafb;
+    --hover-bg: #374151;
 }

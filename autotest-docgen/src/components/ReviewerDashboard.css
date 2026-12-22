@@ -375,7 +375,7 @@
   --rd-card-border: rgba(var(--uds-primary-rgb), .18);
   --rd-text-primary: #1e293b;
   --rd-text-secondary: #64748b;
-  --rd-table-header-bg: linear-gradient(135deg, var(--uds-secondary) 0%, var(--uds-primary) 100%);
+  --rd-table-header-bg: linear-gradient(135deg, var(--uds-primary) 0%, #7C3AED 100%);
   --rd-table-header-txt: #ffffff;
   --rd-table-row-bg: rgba(255, 255, 255, .93);
   --rd-table-hover: rgba(var(--uds-primary-rgb), .06);
@@ -1699,7 +1699,7 @@
 .rd-logo-icon {
   width: 30px; height: 30px;
   border-radius: 8px;
-  background: linear-gradient(135deg, var(--uds-secondary), var(--uds-primary));
+  background: linear-gradient(135deg, #0e7490, var(--uds-primary));
   display: flex; align-items: center; justify-content: center;
   color: white;
 }
@@ -1778,7 +1778,7 @@
 }
 
 .rd-nav-item.active {
-  background: linear-gradient(135deg, var(--uds-secondary), var(--uds-primary)) ;
+  background: linear-gradient(135deg, #0e7490, var(--uds-primary)) ;
   color: white ;
   box-shadow: 0 4px 14px rgba(var(--uds-secondary-rgb),0.30);
   transform: translateX(4px);
@@ -1820,7 +1820,7 @@
 .rd-user-avatar {
   width: 34px; height: 34px;
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--uds-secondary), var(--uds-primary));
+  background: linear-gradient(135deg, #0e7490, var(--uds-primary));
   color: white;
   display: flex; align-items: center; justify-content: center;
   font-weight: 700; font-size: 13px;
@@ -1910,3 +1910,14 @@
 @media (max-width: 480px) {
   .rd-kpi-grid { grid-template-columns: 1fr; }
 }
+
+/* Tokens used above but never defined (theme toggle, active tab, primary buttons had no colour) */
+.rd-light, .rd-dark {
+    --rd-gradient: linear-gradient(135deg, #4F46E5 0%, #7C3AED 100%);
+    --rd-radius: 16px;
+    --rd-trans: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    --rd-shadow-sm: 0 2px 8px rgba(79, 70, 229, 0.18);
+    --rd-shadow-md: 0 6px 18px rgba(79, 70, 229, 0.28);
+}
+.rd-light { --rd-primary: #4F46E5; }
+.rd-dark { --rd-primary: #A78BFA; }

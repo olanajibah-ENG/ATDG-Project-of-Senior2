@@ -312,7 +312,6 @@ const AdminDashboard: React.FC = () => {
 
       {/* ── Main Content ─────────────────────────────────────────────── */}
       <main className={`ad-main${isSidebarOpen ? '' : ' sidebar-closed'}`}>
-        {activeTab === 'quota' && <AdminQuotaPolicies />}
 
         {/* Overview tab */}
         {activeTab === 'overview' && (
@@ -646,6 +645,8 @@ const AdminDashboard: React.FC = () => {
         )}
 
         {/* Create Reviewer Modal */}
+        {activeTab === 'quota' && <AdminQuotaPolicies users={adminUsers} />}
+
         {showCreateReviewer && (
           <div className="ad-modal-overlay" onClick={() => setShowCreateReviewer(false)}>
             <div className="ad-modal" onClick={e => e.stopPropagation()}>

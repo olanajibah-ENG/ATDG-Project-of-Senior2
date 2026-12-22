@@ -4,19 +4,20 @@ import {
     LogOut, Home, User, Lock,
     HelpCircle, Sun, Moon, Plus,
     Folder, ShieldAlert, Code,
-    Menu, X, Edit, Trash2, Download, Eye, FileText, GitCompare, FlaskConical
+    Menu, X, Edit, Trash2, Download, Eye, FileText, GitCompare, FlaskConical, Globe
 } from 'lucide-react';
 
 import { type Project, type PaginatedResponse, type UpdateProjectData, formatApiError } from './services/api.service';
 import logger from './utils/logger';
 import apiService from './services/api.service';
-import UnifiedApiService from './services/unifiedApiService';
+import UnifiedApiService, { UploadRejectedError, describeVersionChanges } from './services/unifiedApiService';
 import apiClient from './services/apiClient';
 import { AuthContext } from './context/AuthContext';
 import { useLanguage } from './context/LanguageContext';
 import CodeUploadForm from './components/ProjectCustomizationModal/CodeUploadForm';
 import AnalysisOverlay from './components/ProjectCustomizationModal/AnalysisOverlay';
 import { useAlert } from './components/Alert/useAlert';
+import { useToast } from './components/Toast/Toast';
 import NotificationBell from './components/NotificationBell';
 import ChatWidget from './components/ChatWidget/ChatWidget';
 import ProfileModal from './components/ProfileModal/ProfileModal';
@@ -35,15 +36,32 @@ import './Dashboard.css';
 
 import EditProjectForm from './components/Dashboard/EditProjectForm';
 import CreateProjectForm from './components/Dashboard/CreateProjectForm';
+import ConfirmDeletionModal from './components/Dashboard/ConfirmDeletionModal';
+import QuotaMeter from './components/QuotaMeter';
 import TestsModalHost, { type TestsRequest } from './components/Tests/TestsModalHost';
 import DashProjectSection from './components/Dashboard/DashProjectSection';
-import { QuotaUsagePanel } from './components/QuotaUsage';
+
+/** What CodeUploadForm hands over when the user presses "Generate". */
+type CodeSubmitPayload = {
+    projectId: string;
+    codeName: string;
+    fileName: string;
+    language: 'auto-detect' | 'python' | 'java' | 'javascript' | 'typescript' | 'csharp' | 'go' | 'php' | 'cpp' | 'rust' | 'ruby' | 'swift' | 'kotlin' | 'scala' | 'dart' | 'r';
+    version: string;
+    codeText: string;
+    file: File | null;
+    files?: File[];
+    zipFile?: File;
+    githubUrl?: string;
+};
 
 const Dashboard: React.FC = () => {
     const navigate = useNavigate();
     const { user, logout } = useContext(AuthContext);
     const { language, setLanguage } = useLanguage();
     const { showAlert, AlertComponent } = useAlert();
+    // The toast lives above the routes, so it is still visible after navigate('/diagram').
+    const { showToast } = useToast();
 
     // State management
     const [projects, setProjects] = useState<Project[]>([]);
@@ -57,6 +75,12 @@ const Dashboard: React.FC = () => {
     const [codeProject, setCodeProject] = useState<Project | null>(null);
     const [isCodeProcessing, setIsCodeProcessing] = useState(false);
     const [codeError, setCodeError] = useState<string | null>(null);
+    // Upload the back end refused because it would delete half the project or more: waits for the user's answer.
+    const [pendingDeletion, setPendingDeletion] = useState<{ payload: CodeSubmitPayload; files: string[]; topFolder: UploadRejectedError['topFolder'] } | null>(null);
+    // Errors shown inside the create / edit project windows (duplicate name, server validation).
+    const [createError, setCreateError] = useState<string | null>(null);
+    const [editError, setEditError] = useState<string | null>(null);
+    const [isSavingProject, setIsSavingProject] = useState(false);
 
     // Generated Files State
     const [generatedFiles, setGeneratedFiles] = useState<any[]>([]);
@@ -284,7 +308,47 @@ const Dashboard: React.FC = () => {
         setProjectToDelete(null);
     };
 
+    /** Same title = same text after trimming, collapsing spaces and ignoring case. */
+    const normalizeTitle = (t: string) => t.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
+
+    const duplicateTitleMessage = () =>
+        language === 'ar'
+            ? 'يوجد مشروع بنفس هذا الاسم. اختر اسماً مختلفاً.'
+            : 'A project with this name already exists. Please choose a different name.';
+
+    /**
+     * True when one of the user's projects (other than `excludeId`) already has this title.
+     * The dashboard only holds the first page of projects, so ask for a big page first and fall back to
+     * what is on screen if that request fails. The back end does not enforce this; it is a check here.
+     */
+    const isTitleTaken = async (title: string, excludeId?: string): Promise<boolean> => {
+        // The server returns at most 100 projects per page (ProjectPagination.max_page_size), so read every page.
+        let known: Project[] = projects;
+        try {
+            const all: Project[] = [];
+            for (let page = 1; page <= 50; page++) {
+                const res: any = await apiService.projects.list(page, 100);
+                const list = Array.isArray(res) ? res : res?.results;
+                if (!Array.isArray(list)) throw new Error('unexpected project list');
+                all.push(...list);
+                if (Array.isArray(res) || !res?.next) { known = all; break; }
+            }
+        } catch {
+            /* keep the projects already on screen */
+        }
+        const wanted = normalizeTitle(title);
+        return known.some((p) =>
+            p.id !== excludeId &&
+            (!user?.username || !p.username || p.username === user.username) &&
+            normalizeTitle(p.title) === wanted);
+    };
+
+    /** A 400 from the server that is about the title (if the back end ever enforces it). */
+    const isTitleValidationError = (err: any): boolean =>
+        err?.response?.status === 400 && !!err?.response?.data && typeof err.response.data === 'object' && 'title' in err.response.data;
+
     const handleEditProject = (project: Project) => {
+        setEditError(null);
         setEditingProject(project);
         setShowEditModal(true);
     };
@@ -292,7 +356,13 @@ const Dashboard: React.FC = () => {
     const handleUpdateProject = async (data: UpdateProjectData) => {
         if (!editingProject) return;
 
+        setEditError(null);
+        setIsSavingProject(true);
         try {
+            if (data.title && await isTitleTaken(data.title, editingProject.id)) {
+                setEditError(duplicateTitleMessage());
+                return;
+            }
             const updatedProject = await apiService.projects.update(editingProject.id, data);
             setProjects(projects.map(p => p.id === editingProject.id ? updatedProject : p));
             setShowEditModal(false);
@@ -304,11 +374,17 @@ const Dashboard: React.FC = () => {
             });
         } catch (err: any) {
             const errorMessage = formatApiError(err);
+            if (isTitleValidationError(err)) {
+                setEditError(errorMessage);
+                return;
+            }
             showAlert({
                 type: 'error',
                 title: 'Error',
                 message: `Failed to update project: ${errorMessage}`
             });
+        } finally {
+            setIsSavingProject(false);
         }
     };
 
@@ -326,18 +402,44 @@ const Dashboard: React.FC = () => {
         setShowCodeModal(true);
     };
 
-    const handleCodeSubmit = async (payload: {
-        projectId: string;
-        codeName: string;
-        fileName: string;
-        language: 'auto-detect' | 'python' | 'java' | 'javascript' | 'typescript' | 'csharp' | 'go' | 'php' | 'cpp' | 'rust' | 'ruby' | 'swift' | 'kotlin' | 'scala' | 'dart' | 'r';
-        version: string;
-        codeText: string;
-        file: File | null;
-        files?: File[];
-        zipFile?: File;
-        githubUrl?: string;
-    }) => {
+    /**
+     * Tells the user what the new version did to the project: "Version 3: 2 new, 1 modified, 1 deleted".
+     * When files were deleted (they were not part of this upload) it is a warning that names them, and it
+     * stays until closed: the page changes to the diagram right after the upload, so an Alert of this page
+     * would vanish at once (that is why this is a global toast). Before the upload, handleCodeSubmit already
+     * asked the user to agree to the deletions (ConfirmDeletionModal), so this is the record of what happened.
+     * Not awaited by the caller: the notice must not slow the analysis down.
+     */
+    const announceUpload = async (projectId: string, versionNumber?: number | null): Promise<void> => {
+        if (versionNumber == null) return;
+        const ar = language === 'ar';
+        const changes = await UnifiedApiService.getVersionChanges(projectId, versionNumber);
+        const detail = describeVersionChanges(changes, language);
+        const deleted = changes?.deleted ?? 0;
+
+        if (deleted > 0) {
+            const names = await UnifiedApiService.getDeletedFiles(projectId, versionNumber);
+            const shown = names.slice(0, 5).join(', ');
+            const more = names.length > 5 ? (ar ? ` و${names.length - 5} آخرين` : ` and ${names.length - 5} more`) : '';
+            showToast({
+                type: 'warning',
+                persistent: true,
+                title: ar ? `الإصدار ${versionNumber}: تم حذف ${deleted} ملف` : `Version ${versionNumber}: ${deleted} file(s) deleted`,
+                message: ar
+                    ? `${shown ? shown + more + '. ' : ''}هذه الملفات غير موجودة في الرفع الأخير. تجدها في شجرة الملفات تحت "محذوفة في هذا الإصدار" (${detail}).`
+                    : `${shown ? shown + more + '. ' : ''}They were not in the last upload. Find them in the file tree under "Deleted in this version" (${detail}).`,
+            });
+        } else if (detail) {
+            showToast({
+                type: 'success',
+                duration: 5000,
+                title: ar ? `الإصدار ${versionNumber}` : `Version ${versionNumber}`,
+                message: detail,
+            });
+        }
+    };
+
+    const handleCodeSubmit = async (payload: CodeSubmitPayload, confirmDeletions: boolean = false) => {
         setIsCodeProcessing(true);
         setShowAnalysis(true);
         setCodeError(null);
@@ -347,21 +449,30 @@ const Dashboard: React.FC = () => {
             if (payload.zipFile) {
                 logger.log('📦 ZIP detected — using folder-upload flow');
 
-                // Step 1: رفع الـ ZIP
-                const uploadResult = await UnifiedApiService.folderUpload(
-                    payload.projectId,
-                    payload.zipFile
-                );
+                // Step 0: a ZIP replaces the whole project, so a file that is not in it is deleted. Ask the user BEFORE
+                // saving. (The back end itself only asks when half the project or more would go.) If the comparison
+                // cannot be made (null) the upload just goes on.
+                if (!confirmDeletions) {
+                    const gone = await UnifiedApiService.predictZipDeletions(payload.projectId, payload.zipFile);
+                    if (gone && gone.length > 0) {
+                        setPendingDeletion({ payload, files: gone, topFolder: null });
+                        return;
+                    }
+                }
+
+                // Step 1: upload the ZIP and wait until the back end has saved the new version
+                // (a refused upload throws UploadRejectedError: nothing was saved)
+                const uploadResult = await UnifiedApiService.uploadAndWait({
+                    projectId: payload.projectId,
+                    zipFile: payload.zipFile,
+                    confirmDeletions,
+                });
                 logger.log('✅ Folder uploaded:', uploadResult);
 
                 // استخدم الـ project_id اللي رجعه الـ backend (قد يكون مختلف عن payload.projectId)
                 const actualProjectId = uploadResult.project_id || payload.projectId;
                 logger.log('📌 Using project_id for analysis:', actualProjectId);
-
-                // Step 2: Wait for files to reach AI service (UPM -> Celery -> AI is async)
-                const uploadedFileCount = uploadResult.file_count ?? 1;
-                logger.log('Waiting for ' + uploadedFileCount + ' file(s) to reach AI service...');
-                await UnifiedApiService.waitForFilesInAI(actualProjectId, uploadedFileCount);
+                void announceUpload(actualProjectId, uploadResult.version_number);
 
                 // Step 3: Start project analysis
                 const analyzeResult = await UnifiedApiService.analyzeProject(actualProjectId);
@@ -509,16 +620,16 @@ const Dashboard: React.FC = () => {
             if (payload.files && payload.files.length > 1) {
                 logger.log('→ Multiple files detected → using project analysis flow like ZIP');
                 
-                // Step 1: Upload files as project
-                await UnifiedApiService.uploadFilesWithProject({
+                // Step 1: upload and wait until the back end has saved the new version
+                const uploadResult = await UnifiedApiService.uploadAndWait({
+                    projectId: payload.projectId,
                     files: payload.files,
-                    project_id: payload.projectId,
+                    confirmDeletions,
                     language: payload.language,
                     version: payload.version,
                     codeName: payload.codeName,
-                    githubUrl: payload.githubUrl,
-                    zipFile: payload.zipFile
                 });
+                void announceUpload(payload.projectId, uploadResult.version_number);
 
                 // Step 2: Start project analysis
                 const analyzeResult = await UnifiedApiService.analyzeProject(payload.projectId);
@@ -591,16 +702,16 @@ const Dashboard: React.FC = () => {
             if (payload.files && payload.files.length === 1) {
                 logger.log('→ Single file detected → using project analysis flow like ZIP');
                 
-                // Step 1: Upload file as project
-                await UnifiedApiService.uploadFilesWithProject({
+                // Step 1: upload and wait until the back end has saved the new version
+                const uploadResult = await UnifiedApiService.uploadAndWait({
+                    projectId: payload.projectId,
                     files: payload.files,
-                    project_id: payload.projectId,
+                    confirmDeletions,
                     language: payload.language,
                     version: payload.version,
                     codeName: payload.codeName,
-                    githubUrl: payload.githubUrl,
-                    zipFile: payload.zipFile
                 });
+                void announceUpload(payload.projectId, uploadResult.version_number);
 
                 // Step 2: Start project analysis
                 const analyzeResult = await UnifiedApiService.analyzeProject(payload.projectId);
@@ -669,6 +780,11 @@ const Dashboard: React.FC = () => {
                 return;
             }
         } catch (err: any) {
+            if (err instanceof UploadRejectedError && err.isMassDeletion && !confirmDeletions) {
+                // Nothing was saved. Ask the user; "continue" calls this function again with confirmDeletions = true.
+                setPendingDeletion({ payload, files: err.wouldDelete, topFolder: err.topFolder });
+                return;
+            }
             const errorMessage = formatApiError(err);
             setCodeError(errorMessage);
             logger.error('→ Error in handleCodeSubmit:', err);
@@ -749,11 +865,18 @@ const Dashboard: React.FC = () => {
 
 
     const handleCreateProject = () => {
+        setCreateError(null);
         setShowCreateProjectModal(true);
     };
 
     const handleCreateProjectSubmit = async (data: { title: string; description: string }) => {
+        setCreateError(null);
+        setIsSavingProject(true);
         try {
+            if (await isTitleTaken(data.title)) {
+                setCreateError(duplicateTitleMessage());
+                return;
+            }
             logger.log('📝 Creating project:', data.title);
             const newProject = await apiService.projects.create(data);
             setProjects([...projects, newProject]);
@@ -796,11 +919,17 @@ const Dashboard: React.FC = () => {
             }
         } catch (err: any) {
             const errorMessage = formatApiError(err);
+            if (isTitleValidationError(err)) {
+                setCreateError(errorMessage);
+                return;
+            }
             showAlert({
                 type: 'error',
                 title: 'Error',
                 message: `Failed to create project: ${errorMessage}`
             });
+        } finally {
+            setIsSavingProject(false);
         }
     };
 
@@ -949,8 +1078,6 @@ const Dashboard: React.FC = () => {
                             </div>
                         </div>
                     </div>
-
-                    {user && <QuotaUsagePanel key={user.id} />}
 
                     {/* Projects Table */}
                     <div className="projects-table-container">
@@ -1213,6 +1340,9 @@ const Dashboard: React.FC = () => {
                 </div>
 
                 <div className="header-right">
+                    {/* AI quota ring: click opens the usage details */}
+                    <QuotaMeter />
+
                     {/* Language Toggle */}
                     <button
                         onClick={() => setLanguage(language === 'en' ? 'ar' : 'en')}
@@ -1348,6 +1478,13 @@ const Dashboard: React.FC = () => {
                         <FlaskConical size={20} />
                         <span>{language === 'ar' ? 'توليد الاختبارات' : 'Test Generation'}</span>
                     </button>
+                    <button
+                        onClick={() => navigate('/dashboard/frontend-tests')}
+                        className="nav-item"
+                    >
+                        <Globe size={20} />
+                        <span>{language === 'ar' ? 'اختبار الواجهة' : 'Frontend Tests'}</span>
+                    </button>
                 </nav>
 
                 <div className="sidebar-footer">
@@ -1394,11 +1531,12 @@ const Dashboard: React.FC = () => {
                     project={editingProject}
                     onSubmit={handleUpdateProject}
                     onClose={() => {
+                        setEditError(null);
                         setShowEditModal(false);
                         setEditingProject(null);
                     }}
-                    isLoading={false}
-                    apiError={null}
+                    isLoading={isSavingProject}
+                    apiError={editError}
                     isDark={isDarkMode}
                     lang={language}
                 />
@@ -1409,10 +1547,11 @@ const Dashboard: React.FC = () => {
                     onSubmit={handleCreateProjectSubmit}
                     onClose={() => {
                         testsFlowRef.current = false;
+                        setCreateError(null);
                         setShowCreateProjectModal(false);
                     }}
-                    isLoading={false}
-                    apiError={null}
+                    isLoading={isSavingProject}
+                    apiError={createError}
                     isDark={isDarkMode}
                     lang={language}
                 />
@@ -1443,6 +1582,21 @@ const Dashboard: React.FC = () => {
                     }}
                     isProcessing={isCodeProcessing}
                     apiError={codeError}
+                />
+            )}
+
+            {pendingDeletion && (
+                <ConfirmDeletionModal
+                    files={pendingDeletion.files}
+                    topFolder={pendingDeletion.topFolder}
+                    isDark={isDarkMode}
+                    lang={language}
+                    onCancel={() => setPendingDeletion(null)}
+                    onConfirm={() => {
+                        const { payload } = pendingDeletion;
+                        setPendingDeletion(null);
+                        void handleCodeSubmit(payload, true);
+                    }}
                 />
             )}
 

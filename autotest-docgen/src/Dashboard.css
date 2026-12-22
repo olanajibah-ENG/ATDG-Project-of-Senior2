@@ -856,7 +856,7 @@ html[dir="rtl"] .dash-form-input {
 .dash-proj-card.dark  .dash-view-btn { color: #e2e8f0; }
 
 .dash-view-btn.active {
-  background: linear-gradient(135deg, var(--uds-secondary), var(--uds-primary));
+  background: linear-gradient(135deg, #0e7490, var(--uds-primary));
   color: #fff;
   box-shadow: 0 2px 8px rgba(var(--uds-secondary-rgb),0.3);
 }
@@ -1020,7 +1020,7 @@ html[dir="rtl"] .dash-form-input {
 }
 
 .dash-btn-dl {
-  background: linear-gradient(135deg, var(--uds-secondary), var(--uds-primary));
+  background: linear-gradient(135deg, #0e7490, var(--uds-primary));
   border-color: transparent;
   color: #fff;
   box-shadow: 0 2px 6px rgba(var(--uds-secondary-rgb),0.25);
@@ -1123,7 +1123,7 @@ html[dir="rtl"] .dash-form-input {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  background: linear-gradient(135deg, var(--uds-secondary) 0%, var(--uds-primary) 100%);
+  background: linear-gradient(135deg, #0e7490 0%, var(--uds-primary) 100%);
   color: #fff;
   box-shadow: 0 4px 14px rgba(var(--uds-primary-rgb), 0.35);
 }
@@ -1263,7 +1263,7 @@ html[dir="rtl"] .dash-form-input {
 }
 
 .pf-modal.light .pf-hint { color: #94a3b8; }
-.pf-modal.dark  .pf-hint { color: #475569; }
+.pf-modal.dark  .pf-hint { color: #94a3b8; }
 
 /* ── Actions ────────────────────────────────────────────────────── */
 .pf-actions {
@@ -1307,7 +1307,7 @@ html[dir="rtl"] .dash-form-input {
   padding: 10px 26px;
   border-radius: 50px;
   border: none;
-  background: linear-gradient(135deg, var(--uds-secondary) 0%, var(--uds-primary) 100%);
+  background: linear-gradient(135deg, #0e7490 0%, var(--uds-primary) 100%);
   color: #fff;
   font-size: 0.875rem;
   font-weight: 700;

@@ -109,7 +109,7 @@
 }
 .cvc-step-pill.active {
   color: #fff;
-  background: linear-gradient(135deg, var(--uds-secondary), var(--uds-primary));
+  background: linear-gradient(135deg, #0e7490, var(--uds-primary));
   box-shadow: 0 2px 10px rgba(var(--uds-secondary-rgb),0.45);
 }
 .cvc-step-pill.done { color: #34d399; border-color: rgba(52,211,153,0.3); background: rgba(52,211,153,0.1); }
@@ -375,7 +375,7 @@
 
 .cvc-next-btn {
   display: flex; align-items: center; gap: 6px;
-  background: linear-gradient(135deg, var(--uds-secondary), var(--uds-primary));
+  background: linear-gradient(135deg, #0e7490, var(--uds-primary));
   border: none; color: #fff; padding: 9px 22px; border-radius: 10px;
   font-size: 13px; font-weight: 600; cursor: pointer;
   transition: opacity 0.15s, transform 0.1s;
@@ -386,7 +386,7 @@
 
 .cvc-analyze-btn {
   display: flex; align-items: center; gap: 6px;
-  background: linear-gradient(135deg, var(--uds-secondary), var(--uds-primary));
+  background: linear-gradient(135deg, #0e7490, var(--uds-primary));
   color: #fff; border: none; border-radius: 10px;
   font-size: 13px; font-weight: 600; cursor: pointer;
   padding: 10px 24px;
@@ -541,7 +541,7 @@
 }
 .dashboard.light .cvc-footer { border-top-color: rgba(var(--uds-secondary-rgb),0.12); }
 .cvc-export-btn {
-  background: linear-gradient(135deg, var(--uds-secondary), var(--uds-primary));
+  background: linear-gradient(135deg, #0e7490, var(--uds-primary));
   border: none; color: #fff; padding: 8px 20px;
   border-radius: 8px; cursor: pointer;
   font-size: 13px; font-weight: 600; transition: opacity 0.15s;
@@ -634,7 +634,7 @@
   font-size: 9px; font-weight: 800; padding: 2px 6px;
   border-radius: 20px; letter-spacing: 0.5px;
 }
-.uml2-badge-new { background: #10b981; color: #fff; }
+.uml2-badge-new { background: #047857; color: #fff; }
 .uml2-badge-del { background: #ef4444; color: #fff; }
 
 .uml2-body { padding: 5px 7px; }
@@ -923,7 +923,7 @@
 .dashboard.light .gh-line-neutral {
   background: #ffffff;
 }
-.dashboard.light .gh-line-neutral .gh-ln-num  { color: #babbbc; background: #fafbfc; }
+.dashboard.light .gh-line-neutral .gh-ln-num  { color: #6b7280; background: #fafbfc; }
 .dashboard.light .gh-line-neutral .gh-ln-sign { color: #babbbc; }
 .dashboard.light .gh-line-neutral .gh-code    { color: #24292e; }
 
@@ -1676,7 +1676,7 @@
 }
 
 .dashboard.light .legend-mod {
-  color: #d97706; /* Dark orange text */
+  color: #92400e; /* Dark orange text */
   background: #fef3c7; /* Light pastel yellow */
   border-color: #fcd34d; /* Light orange border */
 }
@@ -2902,7 +2902,7 @@
 }
 
 .dashboard.light .line-num {
-  color: #9ca3af;
+  color: #6b7280;
   background: #ffffff;
   border-right: 1px solid #e5e7eb;
 }

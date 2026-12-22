@@ -482,40 +482,27 @@
 }
 
 /* Dark Mode Support (media query fallback) */
-@media (prefers-color-scheme: dark) {
-    .spinner-container {
+/* was @media (prefers-color-scheme: dark): now follows the app theme (html.dark) */html.dark .spinner-container {
         background: rgba(45, 45, 45, 0.05);
-    }
-
-    .spinner {
+    }html.dark .spinner {
         border-color: rgba(255, 255, 255, 0.1);
-    }
-
-    .loading-message {
+    }html.dark .loading-message {
         color: #e0e0e0;
-    }
-
-    .analysis-overlay:not(.light) {
+    }html.dark .analysis-overlay:not(.light) {
         background: linear-gradient(135deg, rgba(0, 0, 0, 0.7) 0%, rgba(var(--uds-secondary-rgb), 0.5) 100%);
-    }
-
-    .analysis-overlay:not(.light) .analysis-overlay-content {
+    }html.dark .analysis-overlay:not(.light) .analysis-overlay-content {
         background: linear-gradient(135deg, rgba(45, 45, 45, 0.98), rgba(26, 26, 26, 0.95));
         border-color: rgba(255, 255, 255, 0.1);
         color: #e0e0e0;
-    }
-
-    .analysis-overlay:not(.light) .analysis-overlay-content h3 {
+    }html.dark .analysis-overlay:not(.light) .analysis-overlay-content h3 {
         background: linear-gradient(135deg, var(--uds-secondary) 0%, var(--uds-primary) 100%);
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
         background-clip: text;
-    }
-
-    .analysis-overlay:not(.light) .analysis-overlay-content p {
+    }html.dark .analysis-overlay:not(.light) .analysis-overlay-content p {
         color: #adb5bd;
     }
-}
+
 
 /* Accessibility */
 @media (prefers-reduced-motion: reduce) {

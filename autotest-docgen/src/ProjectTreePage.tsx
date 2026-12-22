@@ -282,6 +282,7 @@ const ProjectTreePage: React.FC = () => {
                   selectedNodeId={selectedNode?.id || selectedNode?.filepath || null}
                   onSelectFile={handleSelectFile}
                   isDarkMode={isDarkMode}
+                  language={language}
                 />
               </div>
               <div className="ptp-viewer-col">

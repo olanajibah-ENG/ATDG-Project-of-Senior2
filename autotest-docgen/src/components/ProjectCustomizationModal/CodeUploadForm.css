@@ -226,7 +226,7 @@
     justify-content: center;
     width: 20px;
     height: 20px;
-    background: linear-gradient(135deg, var(--uds-secondary) 0%, var(--uds-primary) 100%);
+    background: linear-gradient(135deg, #0e7490 0%, var(--uds-primary) 100%);
     color: white;
     border-radius: 50%;
     font-size: 0.7rem;
@@ -954,7 +954,7 @@
 }
 
 .code-upload-btn-primary {
-    background: linear-gradient(135deg, var(--uds-secondary) 0%, var(--uds-primary) 100%);
+    background: linear-gradient(135deg, #0e7490 0%, var(--uds-primary) 100%);
     color: white;
     box-shadow: 0 8px 25px rgba(var(--uds-secondary-rgb), 0.3);
 }
@@ -1331,41 +1331,30 @@
 }
 
 /* Dark Mode Support */
-@media (prefers-color-scheme: dark) {
-    .code-upload-form {
+/* was @media (prefers-color-scheme: dark): now follows the app theme (html.dark) */html.dark .code-upload-form {
         background: linear-gradient(135deg, rgba(45, 45, 45, 0.98), rgba(26, 26, 26, 0.95));
         border-color: rgba(255, 255, 255, 0.1);
-    }
-
-    .code-upload-input,
-    .code-upload-textarea,
-    .code-upload-select {
+    }html.dark .code-upload-input,
+html.dark .code-upload-textarea,
+html.dark .code-upload-select {
         background: linear-gradient(135deg, rgba(45, 45, 45, 0.8), rgba(26, 26, 26, 0.8));
         border-color: rgba(var(--uds-secondary-rgb), 0.3);
         color: #e0e0e0;
-    }
-
-    .code-upload-input:focus,
-    .code-upload-textarea:focus,
-    .code-upload-select:focus {
+    }html.dark .code-upload-input:focus,
+html.dark .code-upload-textarea:focus,
+html.dark .code-upload-select:focus {
         background: linear-gradient(135deg, rgba(26, 26, 26, 0.95), rgba(45, 45, 45, 0.95));
-    }
-
-    .code-upload-file-label {
+    }html.dark .code-upload-file-label {
         background: linear-gradient(135deg, rgba(var(--uds-secondary-rgb), 0.03), rgba(var(--uds-primary-rgb), 0.03));
         border-color: rgba(var(--uds-secondary-rgb), 0.3);
-    }
-
-    .code-upload-file-label:hover {
+    }html.dark .code-upload-file-label:hover {
         background: linear-gradient(135deg, rgba(var(--uds-secondary-rgb), 0.05), rgba(var(--uds-primary-rgb), 0.05));
-    }
-
-    .code-upload-btn-secondary {
+    }html.dark .code-upload-btn-secondary {
         background: linear-gradient(135deg, rgba(108, 117, 125, 0.2), rgba(136, 142, 148, 0.2));
         color: #e0e0e0;
         border-color: rgba(255, 255, 255, 0.2);
     }
-}
+
 
 /* Dashboard Dark Mode Support */
 .dashboard.dark .code-upload-form {
@@ -1648,7 +1637,7 @@
 
 .tab-button.active {
     color: white;
-    background: linear-gradient(135deg, var(--uds-secondary) 0%, var(--uds-primary) 100%);
+    background: linear-gradient(135deg, #0e7490 0%, var(--uds-primary) 100%);
     box-shadow: 0 4px 15px rgba(var(--uds-secondary-rgb), 0.3);
 }
 
@@ -2041,7 +2030,7 @@
 }
 
 .upload-btn.primary {
-    background: linear-gradient(135deg, var(--uds-secondary) 0%, var(--uds-primary) 100%);
+    background: linear-gradient(135deg, #0e7490 0%, var(--uds-primary) 100%);
     color: white;
     box-shadow: 0 4px 15px rgba(var(--uds-secondary-rgb), 0.3);
 }
@@ -2430,7 +2419,7 @@
     gap: 8px;
     padding: 16px 20px;
     border: 2px solid var(--uds-secondary);
-    background: linear-gradient(135deg, var(--uds-secondary) 0%, var(--uds-primary) 100%);
+    background: linear-gradient(135deg, #0e7490 0%, var(--uds-primary) 100%);
     color: white;
     border-radius: 12px;
     font-size: 0.95rem;
@@ -2974,7 +2963,7 @@
 /* ── Upload / action buttons ────────────────────────────────────── */
 .dashboard.dark .upload-btn.primary,
 .dashboard.dark .upload-controls .upload-btn.primary {
-  background: linear-gradient(135deg, var(--uds-secondary) 0%, var(--uds-primary) 100%);
+  background: linear-gradient(135deg, #0e7490 0%, var(--uds-primary) 100%);
   color: #fff;
   box-shadow: 0 4px 16px rgba(var(--uds-primary-rgb), 0.35);
   border: none;
@@ -3014,7 +3003,7 @@
 /* GitHub fetch button */
 .dashboard.dark .github-fetch-btn,
 .dashboard.dark .btn-github-fetch {
-  background: linear-gradient(135deg, var(--uds-secondary) 0%, var(--uds-primary) 100%);
+  background: linear-gradient(135deg, #0e7490 0%, var(--uds-primary) 100%);
   color: #fff;
   border: none;
   box-shadow: 0 4px 14px rgba(var(--uds-primary-rgb), 0.35);
