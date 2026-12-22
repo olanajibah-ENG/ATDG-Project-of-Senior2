@@ -1,0 +1,28 @@
+.f4-binding {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  margin-top: 20px;
+  border: 1px solid rgba(var(--uds-primary-rgb), .23);
+  border-radius: 12px;
+  background: rgba(var(--uds-primary-rgb), .045);
+  color: var(--text-primary, #253047);
+  font-size: .875rem;
+}
+.f4-binding p { margin: 0; line-height: 1.5; }
+.f4-binding-header, .f4-binding-actions, .f4-binding-token, .f4-binding-value { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.f4-binding-header { justify-content: space-between; }
+.f4-binding-header h4 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: .98rem; }
+.f4-binding-status { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 10px; }
+.f4-binding-status > span { display: grid; gap: 3px; }
+.f4-binding-status strong, .f4-binding-value > span { font-size: .75rem; opacity: .8; }
+.f4-binding-active { color: #059669; font-weight: 600; }
+.f4-binding-value code { flex: 1; min-width: 90px; overflow-wrap: anywhere; direction: ltr; text-align: start; }
+.f4-binding-action { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid rgba(var(--uds-primary-rgb), .25); border-radius: 7px; background: transparent; padding: 7px 10px; color: inherit; font: inherit; cursor: pointer; }
+.f4-binding-action:hover:not(:disabled) { background: rgba(var(--uds-primary-rgb), .12); }
+.f4-binding-action:disabled { opacity: .5; cursor: not-allowed; }
+.f4-binding-primary { background: var(--uds-primary, #4f46e5); color: white; }
+.f4-binding-secret { border: 1px solid rgba(217, 119, 6, .35); background: rgba(217, 119, 6, .08); border-radius: 8px; padding: 10px; display: grid; gap: 8px; }
+.f4-binding-secret p { display: flex; align-items: center; gap: 6px; }
+.f4-binding-token input { flex: 1; min-width: 130px; padding: 8px; color: inherit; background: transparent; border: 1px solid rgba(var(--uds-primary-rgb), .25); border-radius: 7px; }
+.f4-binding-error { color: #b91c1c; overflow-wrap: anywhere; }

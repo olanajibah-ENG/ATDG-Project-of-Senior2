@@ -23,6 +23,7 @@ import ProjectPickerView from './ProjectPickerView';
 import NewRunView from './NewRunView';
 import HistoryView from './HistoryView';
 import JobView from './JobView';
+import AffectedRunsPanel from './AffectedRunsPanel';
 
 export interface TestsProject {
   id: string;
@@ -41,6 +42,7 @@ type Screen =
   | { name: 'picker' }
   | { name: 'newRun'; project: TestsProject }
   | { name: 'history'; project: TestsProject }
+  | { name: 'affected'; project: TestsProject }
   | { name: 'job'; projectId: string; jobId: string };
 
 interface Props {
@@ -53,7 +55,7 @@ interface Props {
 }
 
 const TestsModalHost: React.FC<Props> = ({ request, projects, projectsLoading, onClose, onCreateProject }) => {
-  const { t } = useTestsT();
+  const { t, language } = useTestsT();
   const { user } = useContext(AuthContext);
   const role = user?.profile?.role?.role_name?.toLowerCase() ?? '';
   const canGenerate = !READ_ONLY_ROLES.includes(role);
@@ -94,6 +96,7 @@ const TestsModalHost: React.FC<Props> = ({ request, projects, projectsLoading, o
           canGenerate={canGenerate}
           onTest={(p) => setScreen({ name: 'newRun', project: p })}
           onTested={openHistory}
+          onAffected={(p) => setScreen({ name: 'affected', project: p })}
           onCreate={onCreateProject}
           onShowAll={() => setFocus(null)}
         />
@@ -128,6 +131,14 @@ const TestsModalHost: React.FC<Props> = ({ request, projects, projectsLoading, o
           onNewRun={() => setScreen({ name: 'newRun', project: screen.project })}
         />
       );
+      break;
+
+    case 'affected':
+      title = language === 'ar' ? 'الاختبارات المتأثرة' : 'Affected tests';
+      subtitle = screen.project.title;
+      size = 'lg';
+      onBack = toPicker;
+      body = <AffectedRunsPanel key={screen.project.id} projectId={screen.project.id} />;
       break;
 
     case 'job': {

@@ -378,10 +378,10 @@ class UnifiedApiService {
         `/api/upm/projects/${projectId}/github/connect/`,
         data
       );
-      logger.log('✅ GitHub repo connected:', response.data);
+      logger.log('✅ GitHub repo connected');
       return response.data;
     } catch (error) {
-      logger.error('❌ Failed to connect GitHub repo:', error);
+      logger.error('❌ Failed to connect GitHub repo');
       throw error;
     }
   }
