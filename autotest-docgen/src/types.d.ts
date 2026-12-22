@@ -12,6 +12,6 @@ declare module 'mermaid' {
   }
 
   export function initialize(config: MermaidConfig): void;
-  export function render(id: string, text: string): Promise<RenderResult>;
+  export function render(id: string, text: string, svgContainingElement?: Element): Promise<RenderResult>;
 }
 

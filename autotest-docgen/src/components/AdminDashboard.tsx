@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import {
   Users, FolderOpen, Activity, Settings, LogOut,
   Shield, BarChart3, UserCheck, Plus,
-  AlertCircle, CheckCircle, Moon, Sun, Menu, X, Lock, Gauge
+  AlertCircle, CheckCircle, Moon, Sun, Menu, X, Gauge
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import extendedApiService from '../services/extendedApi.service';

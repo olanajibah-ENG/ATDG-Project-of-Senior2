@@ -1,14 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import {
   FileText, Eye, BarChart3, TrendingUp,
-  LogOut, CheckCircle, Clock, AlertCircle,
-  Activity, Send, Star, MessageSquare, Sun, Moon,
-  Menu, X, Shield, Lock
+  LogOut, CheckCircle, Clock,
+  Activity, Star, MessageSquare, Sun, Moon,
+  Menu, X, Lock
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import extendedApiService, {
-  type ExplanationEvaluationRequest
-} from '../services/extendedApi.service';
 import apiClient from '../services/apiClient';
 import { type StatsData, type EvalStatsData } from './ReviewerDashboard/types';
 import './ReviewerDashboard.css';
@@ -25,17 +22,7 @@ interface ExplanationEvaluation {
   };
 }
 // New evaluation history API shape
-interface EvalLayerScores {
-  ast_cross_check?: number; completeness?: number;
-  llm_judge?: number; human_review?: number;
-}
-interface EvalDetail {
-  final_score: number; final_percentage: number; verdict: string;
-  evaluated_at: string; layer_scores: EvalLayerScores;
-}
 interface NotifyAdminForm { title: string; message: string; related_id: string; related_type: string; }
-interface EvaluationForm { explanation_id: string; rating: number; feedback: string; }
-
 // ─── New interfaces for real API tabs ────────────────────────────────────────
 interface RawAnalysisResult {
   id: string; _id?: string; code_file_id: string; analysis_type?: string;
@@ -46,10 +33,6 @@ interface RawJob {
   id: string; _id?: string; code_file_id: string; status: string;
   created_at: string; started_at?: string; completed_at?: string | null;
   error_message?: string | null;
-}
-interface ExplanationDetail {
-  id: string; explanation_id: string; content: string; exp_type: string;
-  created_at: string; evaluation?: any;
 }
 interface RawExplanation {
   _id: string; analysis_id: string; explanation_type: string; created_at: string;
@@ -94,10 +77,10 @@ const ReviewerDashboard: React.FC = () => {
   const [generatedFiles, setGeneratedFiles] = useState<RawGeneratedFile[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [tabLoading, setTabLoading] = useState(false);
-  const [detailModal, setDetailModal] = useState<{ type: string; data: any } | null>(null);
+  const [, setDetailModal] = useState<{ type: string; data: any } | null>(null);
   const [activeTab, setActiveTab] = useState<'results' | 'jobs' | 'explanations' | 'files' | 'stats' | 'evaluations'>('results');
-  const [showNotifyAdmin, setShowNotifyAdmin] = useState(false);
-  const [notifyForm, setNotifyForm] = useState<NotifyAdminForm>({ title: '', message: '', related_id: '', related_type: '' });
+  const [, setShowNotifyAdmin] = useState(false);
+  const [, setNotifyForm] = useState<NotifyAdminForm>({ title: '', message: '', related_id: '', related_type: '' });
   const [statsData, setStatsData] = useState<StatsData | null>(null);
   const [evalStats, setEvalStats] = useState<EvalStatsData | null>(null);
   const [evaluationHistory, setEvaluationHistory] = useState<ExplanationEvaluation[]>([]);

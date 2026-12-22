@@ -4,8 +4,7 @@ import {
     LogOut, Home, User, Lock,
     HelpCircle, Sun, Moon, Plus,
     Folder, ShieldAlert, Code,
-    Menu, X, Edit, Trash2, Download, Eye, FileText,
-    AlertCircle, CheckCircle, GitCompare, FlaskConical
+    Menu, X, Edit, Trash2, Download, Eye, FileText, GitCompare, FlaskConical
 } from 'lucide-react';
 
 import { type Project, type PaginatedResponse, type UpdateProjectData, formatApiError } from './services/api.service';
@@ -79,7 +78,7 @@ const Dashboard: React.FC = () => {
     const [showCreateProjectModal, setShowCreateProjectModal] = useState(false);
     const [showDeleteModal, setShowDeleteModal] = useState(false);
     const [projectToDelete, setProjectToDelete] = useState<Project | null>(null);
-    const [selectedProject, setSelectedProject] = useState<Project | null>(null);
+
     const [showAnalysis, setShowAnalysis] = useState(false);
     const [testsRequest, setTestsRequest] = useState<TestsRequest | null>(null); // Test Generation popups
 
@@ -368,7 +367,6 @@ const Dashboard: React.FC = () => {
                 const analyzeResult = await UnifiedApiService.analyzeProject(actualProjectId);
                 logger.log('✅ Project analysis started:', analyzeResult);
 
-                const taskId = analyzeResult.task_id;
 
                 // Step 4: انتظار اكتمال التحليل (polling)
                 let analysisData: any = null;
@@ -443,7 +441,6 @@ const Dashboard: React.FC = () => {
                 const analyzeResult = await UnifiedApiService.analyzeProject(payload.projectId);
                 logger.log('→ GitHub project analysis started:', analyzeResult);
 
-                const taskId = analyzeResult.task_id;
 
                 // Step 2: Wait for analysis completion (polling)
                 let analysisData: any = null;
@@ -527,7 +524,6 @@ const Dashboard: React.FC = () => {
                 const analyzeResult = await UnifiedApiService.analyzeProject(payload.projectId);
                 logger.log('→ Project analysis started:', analyzeResult);
 
-                const taskId = analyzeResult.task_id;
 
                 // Step 3: Poll for analysis completion
                 let analysisData: any = null;
@@ -610,7 +606,6 @@ const Dashboard: React.FC = () => {
                 const analyzeResult = await UnifiedApiService.analyzeProject(payload.projectId);
                 logger.log('→ Project analysis started:', analyzeResult);
 
-                const taskId = analyzeResult.task_id;
 
                 // Step 3: Poll for analysis completion
                 let analysisData: any = null;
@@ -814,13 +809,6 @@ const Dashboard: React.FC = () => {
         navigate('/auth');
     };
 
-    const formatFileSize = (bytes: number): string => {
-        if (!bytes) return '—';
-        const k = 1024;
-        const sizes = ['B', 'KB', 'MB', 'GB'];
-        const i = Math.floor(Math.log(bytes) / Math.log(k));
-        return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
-    };
 
     const handleDownloadFile = async (file: any) => {
         try {

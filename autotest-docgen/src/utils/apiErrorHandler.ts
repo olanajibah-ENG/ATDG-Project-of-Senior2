@@ -134,7 +134,7 @@ export class ApiErrorHandler {
    * Show user-friendly error message (can be integrated with toast notifications)
    */
   static showError(errorDetails: ApiErrorDetails, showToast?: (message: string, type: 'error' | 'warning' | 'info') => void) {
-    const { message, status, endpoint } = errorDetails;
+    const { message, status } = errorDetails;
     
     // Log to console for debugging
     console.error('🚨 API Error:', errorDetails);

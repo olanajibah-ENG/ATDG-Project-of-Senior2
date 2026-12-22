@@ -15,7 +15,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   X, Star, ChevronRight, GitCompare, FileText, Map, ArrowRight,
-  Folder, FolderOpen, Code2, BookOpen, CheckCircle2, Plus, Minus, Edit3,
+  Folder, FolderOpen, Code2, CheckCircle2, Plus, Minus, Edit3,
   Loader2, AlertCircle, RefreshCw,
 } from 'lucide-react';
 import '../shared/conflict.theme.css';
@@ -234,9 +234,6 @@ const FullAnalysis: React.FC<Props> = ({ isOpen, onClose }) => {
     }
   };
 
-  const allConflicts: ConflictItem[] = result
-    ? [...result.conflicts.structural, ...result.conflicts.semantic, ...result.conflicts.documentation]
-    : [];
   const codeConflicts: ConflictItem[] = result
     ? [...result.conflicts.structural, ...result.conflicts.semantic]
     : [];

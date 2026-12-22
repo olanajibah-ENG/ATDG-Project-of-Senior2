@@ -171,19 +171,6 @@ const getFileExt = (fileType: string, filename?: string): string => {
   return ext || t.split('/').pop()?.slice(0, 4) || t;
 };
 
-const getFileIconLabel = (fileType: string, filename?: string): string => {
-  const ext = (filename || '').split('.').pop()?.toLowerCase() || '';
-  if (ext === 'pdf')                return 'PDF';
-  if (ext === 'html' || ext === 'htm') return 'HTM';
-  if (ext === 'xml')                return 'XML';
-  if (ext === 'md')                 return 'MD';
-  const t = (fileType || '').toLowerCase();
-  if (t === 'pdf')      return 'PDF';
-  if (t === 'html')     return 'HTM';
-  if (t === 'xml')      return 'XML';
-  if (t === 'markdown' || t === 'md') return 'MD';
-  return (ext || t.split('/').pop() || t).toUpperCase().slice(0, 3);
-};
 
 interface FileActionsProps {
   file: GeneratedFile;
