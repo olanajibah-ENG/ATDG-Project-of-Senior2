@@ -4,7 +4,6 @@ const VerifierStatsCard: React.FC<{ byType: Record<string, { total: number; veri
   const rateBg = (r: number) => r < 20 ? '#ecfdf5' : r <= 50 ? '#fffbeb' : '#fef2f2';
   const rateTxt = (t: string) => t.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase());
   const success = overall.total_explanations - overall.verifier_fallbacks;
-
   return (
     <div className="rd-chart rd-anim-fadeup-3">
       <div className="flex items-center gap-3 mb-4">
@@ -28,7 +27,7 @@ const VerifierStatsCard: React.FC<{ byType: Record<string, { total: number; veri
           <tbody>
             {Object.entries(byType).map(([type, s]) => (
               <tr key={type} className="border-b hover:bg-blue-50 transition-colors">
-                <td className="py-2 pr-4 font-medium text-gray-700">{type}</td>
+                <td className={`py-2 pr-4 font-medium ${isDark ? 'text-gray-200' : 'text-gray-700'}`}>{type}</td>
                 <td className="py-2 pr-4 text-gray-600">{s.total}</td>
                 <td className="py-2 pr-4 text-green-600 font-semibold">{s.verifier_success}</td>
                 <td className="py-2 pr-4 text-orange-600">{s.verifier_fallbacks}</td>

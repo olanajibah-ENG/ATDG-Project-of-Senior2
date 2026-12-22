@@ -242,29 +242,20 @@
 }
 
 /* Dark mode support */
-@media (prefers-color-scheme: dark) {
-  .level-card {
+/* was @media (prefers-color-scheme: dark): now follows the app theme (html.dark) */html.dark .level-card {
     background: var(--card-bg-dark, #1f2937);
     border-color: var(--border-color-dark, #374151);
-  }
-
-  .level-card:hover,
-  .level-card.selected {
+  }html.dark .level-card:hover,
+html.dark .level-card.selected {
     border-color: var(--primary-color, #6366f1);
-  }
-
-  .code-info-card {
+  }html.dark .code-info-card {
     background: var(--card-bg-dark, #1f2937);
     border-color: var(--border-color-dark, #374151);
-  }
-
-  .logic-explanation-btn-secondary {
+  }html.dark .logic-explanation-btn-secondary {
     background: var(--card-bg-dark, #1f2937);
     color: var(--text-color, #f9fafb);
     border-color: var(--border-color-dark, #374151);
-  }
-
-  .logic-explanation-btn-secondary:hover:not(:disabled) {
+  }html.dark .logic-explanation-btn-secondary:hover:not(:disabled) {
     background: var(--hover-bg-dark, #374151);
   }
-}
+

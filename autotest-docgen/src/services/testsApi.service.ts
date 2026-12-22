@@ -14,7 +14,7 @@ import axios, { type AxiosResponse } from 'axios';
 import apiClient from './apiClient';
 import { mockTestsApi } from './testsMock.service';
 import { forgetRun, readLocalRuns, rememberRun } from './testsHistory.service';
-import { normalizeCoverage, normalizeCreate, normalizeJob, normalizePlan, normalizeRecordDetail, normalizeRecords } from './testsNormalize';
+import { normalizeCancel, normalizeCoverage, normalizeCreate, normalizeJob, normalizePlan, normalizeRecordDetail, normalizeRecords, normalizeSubsetRun } from './testsNormalize';
 import { quotaResponseConfig } from './quotaApi';
 import {
   ApiProblem,
@@ -23,7 +23,6 @@ import {
   type CreateJobResponse,
   type JobDetail,
   type JobHistory,
-  type JobStatus,
   type JobSummary,
   type PlanResponse,
   type RecordsFilter,
@@ -36,11 +35,10 @@ import {
 export const USE_TESTS_MOCK: boolean = String(import.meta.env.VITE_TESTS_MOCK ?? 'false') === 'true';
 
 /**
- * The delivered back-end has NO cancel route (urls.py: only POST jobs/, GET jobs/{id}/, plan/, records/,
- * records/{id}/, coverage/, bundle/). The Cancel button is therefore shown only in mock mode, or
- * when the back-end adds POST jobs/{id}/cancel/ and VITE_TESTS_CANCEL=true is set.
+ * S6 contract: POST jobs/{id}/cancel/ (202 new, 200 repeated, 409 job_not_cancellable).
+ * Set VITE_TESTS_CANCEL=false to hide the Cancel button against a back-end that does not have the route yet.
  */
-export const TESTS_CAN_CANCEL: boolean = USE_TESTS_MOCK || String(import.meta.env.VITE_TESTS_CANCEL ?? 'false') === 'true';
+export const TESTS_CAN_CANCEL: boolean = USE_TESTS_MOCK || String(import.meta.env.VITE_TESTS_CANCEL ?? 'true') !== 'false';
 
 const JOBS = '/api/analysis/tests/jobs/';
 const jobUrl = (jobId: string, suffix = '') => `${JOBS}${encodeURIComponent(jobId)}/${suffix}`;
@@ -83,13 +81,24 @@ const extractMessage = (data: unknown): string | undefined => {
   return undefined;
 };
 
+/** `error.details` of the envelope (S6: e.g. { reason: "duplicate_id" } for invalid_subset_selection). */
+const extractDetails = (data: unknown): Record<string, unknown> => {
+  if (!data || typeof data !== 'object') return {};
+  const e = (data as Record<string, unknown>).error;
+  if (e && typeof e === 'object') {
+    const d = (e as Record<string, unknown>).details;
+    if (d && typeof d === 'object' && !Array.isArray(d)) return d as Record<string, unknown>;
+  }
+  return {};
+};
+
 export const toProblem = (err: unknown): ApiProblem => {
   if (err instanceof ApiProblem) return err;
   if (axios.isAxiosError(err)) {
     if (!err.response) return new ApiProblem(0, 'network', err.message || 'Network error');
     const { status, data } = err.response;
     const code = extractCode(data) ?? codeFromStatus(status);
-    return new ApiProblem(status, code, extractMessage(data) ?? err.message);
+    return new ApiProblem(status, code, extractMessage(data) ?? err.message, extractDetails(data));
   }
   return new ApiProblem(0, 'unknown', err instanceof Error ? err.message : 'Unknown error');
 };
@@ -210,8 +219,15 @@ const realTestsApi: TestsApi = {
   getRecord: async (jobId: string, recordId: string) =>
     normalizeRecordDetail(await call<unknown>(() => apiClient.get(`${jobUrl(jobId, 'records/')}${encodeURIComponent(recordId)}/`))),
 
-  cancelJob: (jobId: string) =>
-    call<{ job_id: string; status: JobStatus }>(() => apiClient.post(jobUrl(jobId, 'cancel/'))),
+  // 202 = cancellation accepted, 200 = it was already requested (same cancel_requested_at); poll the job for "cancelled".
+  cancelJob: async (jobId: string) => normalizeCancel(await call<unknown>(() => apiClient.post(jobUrl(jobId, 'cancel/'))), jobId),
+
+  // S6 subset run: only completed / completed_with_issues jobs; each submission gets its own run_id (no list route).
+  createSubsetRun: async (jobId: string, recordIds: string[]) =>
+    normalizeSubsetRun(await call<unknown>(() => apiClient.post(jobUrl(jobId, 'runs/'), { mode: 'subset', record_ids: recordIds }))),
+
+  getSubsetRun: async (jobId: string, runId: string) =>
+    normalizeSubsetRun(await call<unknown>(() => apiClient.get(jobUrl(jobId, `runs/${encodeURIComponent(runId)}/`)))),
 
   async downloadZip(jobId: string) {
     try {

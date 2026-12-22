@@ -294,6 +294,12 @@ const CodeUploadForm: React.FC<CodeUploadFormProps> = ({
       if (response?.binding_id) setGithubBinding(response);
       setGithubToken('');
 
+      // The back end answers at once (202 + task_id) and fetches the repository in the background.
+      // Wait for that task, otherwise the analysis starts before the files are saved.
+      if (response?.task_id) {
+        await UnifiedApiService.waitForUploadTask(response.task_id, { maxWaitMs: 600000 });
+      }
+
       if (response && response.repo_id) {
         setRepoId(response.repo_id);
         setGithubFetched(true);
@@ -307,6 +313,8 @@ const CodeUploadForm: React.FC<CodeUploadFormProps> = ({
         error.response?.data?.error ||
         error.response?.data?.message ||
         (typeof error.response?.data === 'string' ? error.response.data : null) ||
+        // an error raised by the task wait (failed / rejected / timed out) has no response body
+        (!error.response && error.message ? error.message : null) ||
         JSON.stringify(error.response?.data) ||
         'Failed to connect repository. Check your URL and Token.';
       const errorMsg = backendError;

@@ -349,7 +349,7 @@
 }
 
 .alert-btn-primary {
-    background: linear-gradient(135deg, var(--uds-secondary) 0%, var(--uds-primary) 100%);
+    background: linear-gradient(135deg, #0e7490 0%, var(--uds-primary) 100%);
     color: white;
     box-shadow: 0 6px 20px rgba(var(--uds-secondary-rgb), 0.3);
 }
@@ -472,44 +472,31 @@
 }
 
 /* Dark Mode Support */
-@media (prefers-color-scheme: dark) {
-    .alert-overlay {
+/* was @media (prefers-color-scheme: dark): now follows the app theme (html.dark) */html.dark .alert-overlay {
         background: linear-gradient(135deg, rgba(0, 0, 0, 0.8) 0%, rgba(var(--uds-secondary-rgb), 0.6) 100%);
-    }
-
-    .alert-container {
+    }html.dark .alert-container {
         background: linear-gradient(135deg, rgba(45, 45, 45, 0.98), rgba(26, 26, 26, 0.95));
         border-color: rgba(255, 255, 255, 0.1);
         color: #e0e0e0;
-    }
-
-    .alert-header {
+    }html.dark .alert-header {
         background: linear-gradient(135deg, rgba(var(--uds-secondary-rgb), 0.05), rgba(var(--uds-primary-rgb), 0.05));
         border-color: rgba(255, 255, 255, 0.1);
-    }
-
-    .alert-title {
+    }html.dark .alert-title {
         background: linear-gradient(135deg, var(--uds-secondary) 0%, var(--uds-primary) 100%);
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
         background-clip: text;
-    }
-
-    .alert-message {
+    }html.dark .alert-message {
         color: #adb5bd;
-    }
-
-    .alert-actions {
+    }html.dark .alert-actions {
         background: linear-gradient(135deg, rgba(45, 45, 45, 0.8), rgba(26, 26, 26, 0.8));
         border-color: rgba(255, 255, 255, 0.1);
-    }
-
-    .alert-btn-cancel {
+    }html.dark .alert-btn-cancel {
         background: linear-gradient(135deg, rgba(108, 117, 125, 0.2), rgba(136, 142, 148, 0.2));
         color: #e0e0e0;
         border-color: rgba(255, 255, 255, 0.2);
     }
-}
+
 
 /* Accessibility */
 @media (prefers-reduced-motion: reduce) {

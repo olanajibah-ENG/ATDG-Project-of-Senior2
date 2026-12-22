@@ -2,8 +2,9 @@ import React from 'react';
 
 const ErrorClassificationCard: React.FC<{ errorData: Record<string, number>; totalFailed: number; isDark?: boolean }> = ({ errorData, totalFailed, isDark = false }) => {
   // Build display categories — always 4 defaults, use real data or 0
-  const DEFAULT_CATS = ['Security', 'Logic', 'Style', 'Performance'];
-  const colors: Record<string, string> = { Security: '#ef4444', Logic: '#f59e0b', Style: '#667eea', Performance: '#764ba2' };
+  // the back end classifies failed jobs by their error message (reviewer_stats_service.get_error_classification)
+  const DEFAULT_CATS = ['SyntaxError', 'TimeoutError', 'MemoryError', 'AIModelError', 'Unknown'];
+  const colors: Record<string, string> = { SyntaxError: '#ef4444', TimeoutError: '#f59e0b', MemoryError: '#667eea', AIModelError: '#764ba2', Unknown: '#94a3b8' };
   const displayCats: [string, number][] = DEFAULT_CATS.map(c => [c, (typeof errorData[c] === 'number') ? errorData[c] : 0]);
   const displayTotal = displayCats.reduce((s, [_, v]) => s + v, 0);
   const allEmpty = displayTotal === 0;

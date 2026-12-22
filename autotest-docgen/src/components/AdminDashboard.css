@@ -424,7 +424,7 @@
   --ad-card-border: rgba(var(--uds-primary-rgb), .18);
   --ad-text-primary: #1e293b;
   --ad-text-secondary: #64748b;
-  --ad-table-header-bg: linear-gradient(135deg, var(--uds-secondary) 0%, var(--uds-primary) 100%);
+  --ad-table-header-bg: linear-gradient(135deg, var(--uds-primary) 0%, #7C3AED 100%);
   --ad-table-header-txt: #ffffff;
   --ad-table-row-bg: rgba(255, 255, 255, .93);
   --ad-table-hover: rgba(var(--uds-primary-rgb), .06);
@@ -927,7 +927,7 @@
   font-size: .75rem;
   font-weight: 600;
   flex-shrink: 0;
-  background: linear-gradient(135deg, var(--uds-secondary), var(--uds-primary));
+  background: linear-gradient(135deg, #0e7490, var(--uds-primary));
   color: #fff;
 }
 
@@ -977,7 +977,7 @@
   font-size: .7rem;
   font-weight: 600;
   flex-shrink: 0;
-  background: linear-gradient(135deg, var(--uds-secondary), var(--uds-primary));
+  background: linear-gradient(135deg, #0e7490, var(--uds-primary));
   color: #fff;
 }
 
@@ -1654,7 +1654,7 @@
 .ad-logo-icon {
   width: 30px; height: 30px;
   border-radius: 8px;
-  background: linear-gradient(135deg, var(--uds-secondary), var(--uds-primary));
+  background: linear-gradient(135deg, #0e7490, var(--uds-primary));
   display: flex; align-items: center; justify-content: center;
   color: white;
 }
@@ -1727,7 +1727,7 @@
 }
 
 .ad-nav-item.active {
-  background: linear-gradient(135deg, var(--uds-secondary), var(--uds-primary));
+  background: linear-gradient(135deg, #0e7490, var(--uds-primary));
   color: white;
   box-shadow: 0 4px 14px rgba(var(--uds-secondary-rgb),0.30);
   transform: translateX(4px);
@@ -1783,7 +1783,7 @@
 .ad-user-avatar {
   width: 34px; height: 34px;
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--uds-secondary), var(--uds-primary));
+  background: linear-gradient(135deg, #0e7490, var(--uds-primary));
   color: white;
   display: flex; align-items: center; justify-content: center;
   font-weight: 700; font-size: 12px;
@@ -1796,7 +1796,7 @@
 .ad-light .ad-user-name { color: #1e293b; }
 .ad-dark  .ad-user-name { color: #f1f5f9; }
 .ad-light .ad-user-role { color: #94a3b8; }
-.ad-dark  .ad-user-role { color: #475569; }
+.ad-dark  .ad-user-role { color: #94a3b8; }
 
 .ad-sidebar-actions { display: flex; flex-direction: column; gap: 6px; }
 
@@ -1853,3 +1853,14 @@
   .ad-sidebar.open { transform: translateX(0); }
   .ad-main { margin-left: 0; padding: 16px; }
 }
+
+/* Tokens used above but never defined (theme toggle, active tab, primary buttons had no colour) */
+.ad-light, .ad-dark {
+    --ad-gradient: linear-gradient(135deg, #4F46E5 0%, #7C3AED 100%);
+    --ad-radius: 16px;
+    --ad-trans: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    --ad-shadow-sm: 0 2px 8px rgba(79, 70, 229, 0.18);
+    --ad-shadow-md: 0 6px 18px rgba(79, 70, 229, 0.28);
+}
+.ad-light { --ad-primary: #4F46E5; }
+.ad-dark { --ad-primary: #A78BFA; }

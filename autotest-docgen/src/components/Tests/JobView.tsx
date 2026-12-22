@@ -46,7 +46,10 @@ const JobView: React.FC<Props> = ({ projectId, jobId, canGenerate }) => {
       await testsApi.cancelJob(jobId);
       refresh();
     } catch (e) {
-      setActionError(toProblem(e));
+      const problem = toProblem(e);
+      setActionError(problem);
+      // 409 job_not_cancellable: it had already finished, so show its real status
+      if (problem.code === 'job_not_cancellable') refresh();
     } finally {
       setCancelling(false);
     }
@@ -105,7 +108,7 @@ const JobView: React.FC<Props> = ({ projectId, jobId, canGenerate }) => {
         </div>
 
         {tab === 'files' && <FilesProgressTable files={job.files} />}
-        {tab === 'records' && <RecordsTab jobId={job.job_id} files={job.files} refreshKey={refreshKey} />}
+        {tab === 'records' && <RecordsTab jobId={job.job_id} files={job.files} refreshKey={refreshKey} jobStatus={job.status} />}
         {tab === 'coverage' && (
           <CoverageTab jobId={job.job_id} enabled={isTerminal && job.status !== 'cancelled'} refreshKey={isTerminalJob(job.status) ? job.status : ''} />
         )}

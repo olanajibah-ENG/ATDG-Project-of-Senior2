@@ -7,6 +7,7 @@ import React from 'react';
 import { AlertCircle, X } from 'lucide-react';
 import { useTestsT } from '../../locales/testsTranslations';
 import type { ApiProblem } from '../../types/tests';
+import { QuotaUsagePanel } from '../QuotaUsage';
 
 interface Props {
   problem: ApiProblem | null;
@@ -33,6 +34,8 @@ const ErrorBanner: React.FC<Props> = ({ problem, onRetry, onDismiss }) => {
           {problem.status > 0 && <code>HTTP {problem.status}</code>}
         </div>
       </div>
+      {/* the user must see the limit and when it resets (spec: QuotaExceeded is a clear error) */}
+      {problem.code === 'quota_exceeded' && <div style={{ flexBasis: '100%' }}><QuotaUsagePanel compact exceeded /></div>}
       <div className="tp-alert-actions">
         {onRetry && (
           <button type="button" className="tp-btn tp-btn--ghost tp-btn--sm" onClick={onRetry}>

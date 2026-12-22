@@ -33,19 +33,39 @@ export function ThemeProvider({
   useEffect(() => {
     const root = window.document.documentElement
 
-    root.classList.remove('light', 'dark')
+    // Every page stores its own theme under "theme" ('dark' | 'light'), so <html> must follow that key.
+    // Following the OS here made "dark:" / ".dark X" styles (chat widget, selectors...) flip with Windows' theme
+    // while the page itself was in the other theme.
+    const apply = () => {
+      const app = localStorage.getItem('theme')
+      const resolved =
+        app === 'dark' || app === 'light'
+          ? app
+          : theme === 'system'
+            ? window.matchMedia('(prefers-color-scheme: dark)').matches
+              ? 'dark'
+              : 'light'
+            : theme
 
-    if (theme === 'system') {
-      const systemTheme = window.matchMedia('(prefers-color-scheme: dark)')
-        .matches
-        ? 'dark'
-        : 'light'
-
-      root.classList.add(systemTheme)
-      return
+      root.classList.remove('light', 'dark')
+      root.classList.add(resolved)
     }
 
-    root.classList.add(theme)
+    apply()
+
+    // Pages write the key in the same tab (no "storage" event there), so watch the write itself.
+    const proto = Storage.prototype
+    const original = proto.setItem
+    proto.setItem = function (this: Storage, key: string, value: string) {
+      original.call(this, key, value)
+      if (key === 'theme') apply()
+    }
+    window.addEventListener('storage', apply)
+
+    return () => {
+      proto.setItem = original
+      window.removeEventListener('storage', apply)
+    }
   }, [theme])
 
   const value = {

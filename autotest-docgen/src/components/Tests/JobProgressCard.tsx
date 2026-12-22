@@ -9,7 +9,7 @@ import { useTestsT } from '../../locales/testsTranslations';
 import { TESTS_CAN_CANCEL } from '../../services/testsApi.service';
 import { isTerminalJob, type JobDetail, type JobError, type RecordStatus } from '../../types/tests';
 import { StatusBadge } from './badges';
-import { QuotaUsageDetails } from '../QuotaUsage';
+import { QuotaUsageDetails, QuotaUsagePanel } from '../QuotaUsage';
 
 interface Props {
   job: JobDetail;
@@ -24,7 +24,7 @@ interface Props {
 }
 
 const COUNTER_ORDER: RecordStatus[] = [
-  'ready', 'generated', 'test_failed', 'generation_failed', 'environment_error', 'skipped', 'pending',
+  'ready', 'generated', 'test_failed', 'generation_failed', 'environment_error', 'skipped', 'cancelled', 'pending',
 ];
 
 /** `error` may be a string or { code, message } (shape not final): handle both. */
@@ -111,18 +111,25 @@ const JobProgressCard: React.FC<Props> = ({ job, canGenerate, projectId, cancell
         </div>
       )}
 
+      {!terminal && job.cancel_requested_at && (
+        <div className="tp-note">{t('job.cancelRequested', { time: new Date(job.cancel_requested_at).toLocaleString() })}</div>
+      )}
+
       {/* result summary / error */}
       {terminal && summary !== summaryKey && (
         <div className={`tp-note tp-note--${job.status}`}>{summary}</div>
+      )}
+      {/* stopped by the daily AI limit: the back end sends the numbers it saw in error.quota; if it did not, read the current ones */}
+      {terminal && (job.status === 'blocked_quota' || err?.code === 'quota_exceeded') && (
+        (typeof job.error === 'object' && job.error?.quota)
+          ? <QuotaUsageDetails snapshot={job.error.quota} exceeded compact />
+          : <QuotaUsagePanel exceeded compact />
       )}
       {err && (
         <div className="tp-alert tp-alert--error">
           <div className="tp-alert-body">
             <div>{err.message ?? (err.code ? label('err', err.code) : t('err.unknown'))}</div>
             {err.code && <div className="tp-alert-meta"><code>{err.code}</code></div>}
-            {job.status === 'blocked_quota' && (
-              <QuotaUsageDetails snapshot={typeof job.error === 'object' ? job.error?.quota ?? null : null} />
-            )}
           </div>
         </div>
       )}
@@ -141,9 +148,9 @@ const JobProgressCard: React.FC<Props> = ({ job, canGenerate, projectId, cancell
         </button>
 
         {canGenerate && TESTS_CAN_CANCEL && !terminal && (
-          <button type="button" className="tp-btn tp-btn--danger" disabled={cancelling} onClick={onCancel}>
-            {cancelling ? <Loader2 size={16} className="tp-spin" /> : <Ban size={16} />}
-            {cancelling ? t('job.cancelling') : t('job.cancel')}
+          <button type="button" className="tp-btn tp-btn--danger" disabled={cancelling || !!job.cancel_requested_at} onClick={onCancel}>
+            {cancelling || job.cancel_requested_at ? <Loader2 size={16} className="tp-spin" /> : <Ban size={16} />}
+            {cancelling || job.cancel_requested_at ? t('job.cancelling') : t('job.cancel')}
           </button>
         )}
 

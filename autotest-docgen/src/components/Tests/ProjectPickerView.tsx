@@ -6,7 +6,7 @@
  *   - opened from a row button -> only that project is listed (+ "Show all projects")
  */
 import React, { useMemo, useState } from 'react';
-import { FolderPlus, GitBranch, History, Loader2, Play, Search } from 'lucide-react';
+import { FolderPlus, GitBranch, History, LineChart, Loader2, Play, Search } from 'lucide-react';
 import { useTestsT } from '../../locales/testsTranslations';
 import type { TestsProject } from './TestsModalHost';
 
@@ -17,6 +17,7 @@ interface Props {
   canGenerate: boolean;
   onTest: (p: TestsProject) => void;
   onTested: (p: TestsProject) => void;
+  onCoverage: (p: TestsProject) => void;
   onAffected: (p: TestsProject) => void;
   onCreate: () => void;
   onShowAll: () => void;
@@ -24,7 +25,7 @@ interface Props {
 
 const SEARCH_FROM = 7;
 
-const ProjectPickerView: React.FC<Props> = ({ projects, loading, focus, canGenerate, onTest, onTested, onAffected, onCreate, onShowAll }) => {
+const ProjectPickerView: React.FC<Props> = ({ projects, loading, focus, canGenerate, onTest, onTested, onCoverage, onAffected, onCreate, onShowAll }) => {
   const { t, language } = useTestsT();
   const [query, setQuery] = useState('');
 
@@ -76,6 +77,9 @@ const ProjectPickerView: React.FC<Props> = ({ projects, loading, focus, canGener
               )}
               <button type="button" className="tp-btn tp-btn--ghost tp-btn--sm" onClick={() => onTested(p)}>
                 <History size={14} />{t('picker.tested')}
+              </button>
+              <button type="button" className="tp-btn tp-btn--ghost tp-btn--sm" onClick={() => onCoverage(p)}>
+                <LineChart size={14} />{t('cov.open')}
               </button>
               <button type="button" className="tp-btn tp-btn--ghost tp-btn--sm" onClick={() => onAffected(p)}>
                 <GitBranch size={14} />{language === 'ar' ? 'تشغيلات GitHub' : 'GitHub runs'}
