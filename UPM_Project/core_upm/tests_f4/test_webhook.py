@@ -139,6 +139,31 @@ class SignedWebhookTests(TestCase):
         self.binding.refresh_from_db()
         self.assertNotEqual(bytes(self.binding.signing_secret), rotated.data["webhook_secret"].encode())
 
+    def test_owner_can_read_binding_status_without_mutation_or_secrets(self):
+        connect = reverse("github-connect", kwargs={"project_id": self.project.pk})
+        other = get_user_model().objects.create_user(username="status-not-owner")
+        self.client.force_authenticate(other)
+        self.assertEqual(self.client.get(connect).status_code, 403)
+        self.client.force_authenticate(self.owner)
+        original_revision = self.binding.control_revision
+        response = self.client.get(connect)
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.data["secret_provisioned"])
+        self.assertFalse(response.data["signed_verified"])
+        self.assertEqual(response.data["webhook_path"], self.url)
+        self.assertEqual(response.data["tracked_branch"], "main")
+        self.assertNotIn("webhook_secret", response.data)
+        self.assertNotIn("credential_ref", response.data)
+        self.binding.refresh_from_db()
+        self.assertEqual(self.binding.control_revision, original_revision)
+        self.binding.delete()
+        response = self.client.get(connect)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["signing_mode"], "legacy_migration")
+        self.assertFalse(response.data["secret_provisioned"])
+        self.assertIsNone(response.data["binding_id"])
+        self.assertFalse(ScmBinding.objects.filter(project=self.project).exists())
+
 
     @patch("core_upm.views.github_views.process_github_sync_task.delay")
     @patch("core_upm.views.github_views.GitHubService")

@@ -41,7 +41,7 @@ const ErrorClassificationCard: React.FC<{ errorData: Record<string, number>; tot
             stroke={isDark ? 'rgba(102,126,234,.15)' : 'rgba(102,126,234,.10)'}
             strokeWidth="16" />
           {/* Segments */}
-          {displayCats.map(([cat, val], i: number) => {
+          {displayCats.map(([cat, val]) => {
             const pct = allEmpty ? 0.25 : (val / Math.max(displayTotal, 1));
             const segLen = pct * circ;
             const startOff = off;

@@ -260,11 +260,10 @@ function parseJavaCode(code: string): ParsedClass[] {
   let currentClass: ParsedClass | null = null;
   let inClass = false;
   let braceCount = 0;
-  let classStartLine = -1;
+
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim();
-    const originalLine = lines[i];
 
     // Skip empty lines and comments
     if (!line || line.startsWith('//') || line.startsWith('/*') || line.startsWith('*')) continue;
@@ -312,7 +311,7 @@ function parseJavaCode(code: string): ParsedClass[] {
       }
 
       inClass = true;
-      classStartLine = i;
+
       braceCount = (line.match(/\{/g) || []).length - (line.match(/\}/g) || []).length;
       continue;
     }
@@ -327,7 +326,6 @@ function parseJavaCode(code: string): ParsedClass[] {
       const fieldMatch = line.match(/^(public\s+|private\s+|protected\s+|)(static\s+|final\s+|transient\s+|volatile\s+|)([\w<>[\]\.\s]+)\s+(\w+)(\s*=.*)?;/);
       if (fieldMatch && !line.includes('(') && !line.includes(')') && !line.includes('class') && !line.includes('interface')) {
         const visibility = fieldMatch[1].trim();
-        const modifiers = fieldMatch[2].trim();
         const type = fieldMatch[3].trim();
         const name = fieldMatch[4];
 
@@ -394,7 +392,7 @@ function parseJavaCode(code: string): ParsedClass[] {
         classes.push(currentClass);
         currentClass = null;
         inClass = false;
-        classStartLine = -1;
+
       }
     }
   }
@@ -508,7 +506,6 @@ function analyzeRelationships(classes: ParsedClass[]): ClassRelationship[] {
       // استخراج اسم ونوع الخاصية
       const attrMatch = attr.match(/^([-+#~])\s+(.+?):\s*(.+)$/);
       if (attrMatch) {
-        const visibility = attrMatch[1];
         const attrName = attrMatch[2].trim();
         const attrType = attrMatch[3].trim();
 

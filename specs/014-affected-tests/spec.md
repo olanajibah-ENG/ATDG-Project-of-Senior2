@@ -163,6 +163,10 @@ As a project owner, I want F1 to identify missing tests introduced by the push, 
 - Push processing for branches outside the configured tracked branch.
 - Defining new test levels.
 
+### Post-acceptance UI extension
+
+By owner authorization after the backend acceptance, extend the existing GitHub connection form with read-only binding status, one-time signing-secret provisioning/rotation, signed verification, enable/disable and credential refresh. Add project-scoped automatic-run history and attempt details to the existing test navigation. The interface reads committed F4 data and displays partial runs, recovery and fallback reasons, selected records and generation skips. Existing C2 implementations may consume the coverage availability and provenance fields without changing their manual-history behavior. Production activation remains separately gated.
+
 ## Dependencies and Implementation Gate
 
 Implement in order **P0+P1 → P2 → P3 → P4+P5**. Integration prerequisites and verification gates are tracked in [tasks.md](tasks.md). The aggregate status decision is recorded in [research.md](research.md).

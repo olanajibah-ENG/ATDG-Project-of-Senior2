@@ -4,7 +4,7 @@ const VerifierStatsCard: React.FC<{ byType: Record<string, { total: number; veri
   const rateBg = (r: number) => r < 20 ? '#ecfdf5' : r <= 50 ? '#fffbeb' : '#fef2f2';
   const rateTxt = (t: string) => t.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase());
   const success = overall.total_explanations - overall.verifier_fallbacks;
-  const formatType = (t: string) => t.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase());
+
   return (
     <div className="rd-chart rd-anim-fadeup-3">
       <div className="flex items-center gap-3 mb-4">

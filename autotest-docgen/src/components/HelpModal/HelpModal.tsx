@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, ChevronDown, ChevronUp, ExternalLink, MessageCircle, Bug, FileText, Send, BookOpen, HelpCircle, Star } from 'lucide-react';
+import { X, ChevronDown, ChevronUp, MessageCircle, Send, BookOpen, HelpCircle} from 'lucide-react';
 import { useToast } from '../Toast/Toast';
 import './HelpModal.css';
 

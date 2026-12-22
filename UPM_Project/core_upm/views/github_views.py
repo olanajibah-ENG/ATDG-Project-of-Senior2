@@ -19,8 +19,10 @@ github_views.py  ← معدّل لـ Message Broker
 import logging
 import threading
 import os
+from django.conf import settings
 from django.shortcuts import get_object_or_404
 from django.db import transaction
+from django.urls import reverse
 from django.views.decorators.csrf import csrf_exempt
 from django.utils.decorators import method_decorator
 from rest_framework.views import APIView
@@ -71,6 +73,23 @@ def _configure(project, repo, request, *, new_repository=False):
                              new_repository=new_repository, token=token, **values)
 
 
+def _binding_status(project, repo, binding=None, secret=None):
+    status_data = binding_response(binding, secret) if binding else {
+        "binding_id": None, "f4_enabled": False, "signing_mode": "legacy_migration", "signed_verified": False,
+    }
+    return {
+        **status_data,
+        "project_id": str(project.pk),
+        "repository_url": repo.repo_url,
+        "tracked_branch": repo.branch,
+        "webhook_path": reverse("github-webhook", kwargs={"project_id": project.pk}),
+        "secret_provisioned": bool(binding and binding.signing_secret),
+        "current_secret_verified": bool(binding and binding.current_secret_verified_at),
+        "previous_secret_expires_at": binding.previous_secret_expires_at if binding else None,
+        "rollout_available": settings.F4_ROLLOUT_ENABLED,
+    }
+
+
 def _signed_webhook(request, binding, signature):
     body = request.body
     try:
@@ -115,6 +134,16 @@ class GitHubConnectView(APIView):
     """
     permission_classes = [IsAuthenticated, IsDeveloperRole]
 
+    def get(self, request, project_id):
+        project = get_object_or_404(Project, project_id=project_id)
+        if project.user != request.user:
+            return Response({"code": "project_access_denied"}, status=403)
+        binding = ScmBinding.objects.filter(project=project).select_related("repository").first()
+        repo = binding.repository if binding else Repository.objects.filter(project=project, source_type="github").first()
+        if not repo:
+            return Response({"code": "binding_not_found"}, status=404)
+        return Response(_binding_status(project, repo, binding))
+
     def post(self, request, project_id):
         project = get_object_or_404(Project, project_id=project_id)
         if project.user != request.user:
@@ -139,7 +168,7 @@ class GitHubConnectView(APIView):
                     binding, secret = _configure(project, repo, request)
                 except ControlConflict as exc:
                     return _binding_error(exc)
-                return Response(binding_response(binding, secret))
+                return Response(_binding_status(project, repo, binding, secret))
             return Response({"error": "repo_url is required."}, status=status.HTTP_400_BAD_REQUEST)
         if not repo_url.startswith('https://github.com/'):
             return Response({"error": "Only GitHub repos are supported."}, status=status.HTTP_400_BAD_REQUEST)
@@ -233,7 +262,7 @@ class GitHubConnectView(APIView):
             "repo_id":      str(repo.repo_id),
             "files_queued": len(files_data),
             "check_status": f"/api/upm/tasks/{task.id}/",
-            **binding_response(binding, secret),
+            **_binding_status(project, repo, binding, secret),
         }, status=status.HTTP_202_ACCEPTED)
 
     def _files_to_data(self, files):
