@@ -1,0 +1,949 @@
+{
+  "info": {
+    "name": "F4 Affected Tests - isolated acceptance",
+    "description": "Run against a disposable, signed F4 fixture with two completed runs, one published 100% snapshot, and a captured console mail backend. The notification acceptance cases add one isolated receipt. Do not use a production target.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 Owner reads signed, enabled binding",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{owner_token}}"
+          }
+        ],
+        "url": "{{upm_base_url}}/api/upm/projects/{{project_id}}/github/connect/"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Enabled and verified, secret hidden\", () => { pm.expect(pm.response.json().f4_enabled && pm.response.json().signed_verified && !pm.response.json().webhook_secret).to.equal(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 Nonmember cannot read binding",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{nonmember_token}}"
+          }
+        ],
+        "url": "{{upm_base_url}}/api/upm/projects/{{project_id}}/github/connect/"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 Anonymous binding rejected",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{upm_base_url}}/api/upm/projects/{{project_id}}/github/connect/"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 Invalid webhook signature rejected",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-GitHub-Event",
+            "value": "push"
+          },
+          {
+            "key": "X-GitHub-Delivery",
+            "value": "invalid-signature-fixture"
+          },
+          {
+            "key": "X-Hub-Signature-256",
+            "value": "sha256=invalid"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{upm_base_url}}/api/upm/projects/{{project_id}}/github/webhook/",
+        "body": {
+          "mode": "raw",
+          "raw": "{{delivery_body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 Exact signed webhook replay is deduplicated",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-GitHub-Event",
+            "value": "push"
+          },
+          {
+            "key": "X-GitHub-Delivery",
+            "value": "{{delivery_guid}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{upm_base_url}}/api/upm/projects/{{project_id}}/github/webhook/",
+        "body": {
+          "mode": "raw",
+          "raw": "{{delivery_body}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const signingCrypto = require(\"crypto-js\");",
+              "const body = pm.variables.replaceIn(pm.request.body.raw);",
+              "pm.request.headers.upsert({key:\"X-Hub-Signature-256\",value:\"sha256=\"+signingCrypto.HmacSHA256(body,pm.environment.get(\"webhook_secret\")).toString()});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 Owner lists exactly two affected runs",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{owner_token}}"
+          }
+        ],
+        "url": "{{ai_base_url}}/api/analysis/tests/projects/{{project_id}}/affected-runs/"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Two fixture runs\", () => { pm.expect(pm.response.json().runs.length === 2).to.equal(true); });",
+              "pm.test(\"Completed run is published\", () => { pm.expect(pm.response.json().runs.some(r => r.run_id===pm.environment.get(\"run_id\") && r.run_status===\"completed\")).to.equal(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 Completed run detail and 100% measured coverage",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{owner_token}}"
+          }
+        ],
+        "url": "{{ai_base_url}}/api/analysis/tests/projects/{{project_id}}/affected-runs/{{run_id}}/"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Official snapshot and coverage\", () => { pm.expect(pm.response.json().attempts.some(a => a.results.some(r => r.snapshot && r.snapshot.snapshot_id===pm.environment.get(\"snapshot_id\") && r.coverage.totals.line_pct===100))).to.equal(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 Partial run has no official snapshot",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{owner_token}}"
+          }
+        ],
+        "url": "{{ai_base_url}}/api/analysis/tests/projects/{{project_id}}/affected-runs/{{partial_run_id}}/"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"No eligible snapshot\", () => { pm.expect(pm.response.json().attempts.every(a => a.manifests.every(m => !m.snapshot_id && !m.baseline_eligible))).to.equal(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 Nonmember cannot read runs",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{nonmember_token}}"
+          }
+        ],
+        "url": "{{ai_base_url}}/api/analysis/tests/projects/{{project_id}}/affected-runs/"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 No JWT cannot read run",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{ai_base_url}}/api/analysis/tests/projects/{{project_id}}/affected-runs/{{run_id}}/"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 Unknown run returns 404",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{owner_token}}"
+          }
+        ],
+        "url": "{{ai_base_url}}/api/analysis/tests/projects/{{project_id}}/affected-runs/00000000-0000-0000-0000-000000000000/"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 Impact stored for pinned head",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{owner_token}}"
+          }
+        ],
+        "url": "{{ai_base_url}}/api/analysis/tests/projects/{{project_id}}/impact/?head={{head_commit}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Impact linked to run\", () => { pm.expect(pm.response.json().run_id === pm.environment.get(\"run_id\") && !!pm.response.json().impact).to.equal(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13 Invalid impact SHA rejected",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{owner_token}}"
+          }
+        ],
+        "url": "{{ai_base_url}}/api/analysis/tests/projects/{{project_id}}/impact/?head=bad-sha"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14 History availability and affected provenance",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{owner_token}}"
+          }
+        ],
+        "url": "{{ai_base_url}}/api/analysis/tests/projects/{{project_id}}/coverage/history/?include_availability=true"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Published point visible and available\", () => { pm.expect(pm.response.json().affected_unavailable===false && pm.response.json().points.some(p => p.snapshot_id===pm.environment.get(\"snapshot_id\") && p.source===\"affected\" && p.line_pct===100)).to.equal(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "15 Snapshot detail with covered file",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{owner_token}}"
+          }
+        ],
+        "url": "{{ai_base_url}}/api/analysis/tests/projects/{{project_id}}/coverage/{{snapshot_id}}/"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Snapshot commit matches pinned head\", () => pm.expect(pm.response.json().commit).to.equal(pm.environment.get(\"head_commit\")));",
+              "pm.test(\"Snapshot overall coverage is 100%\", () => pm.expect(pm.response.json().line_pct).to.equal(100));",
+              "pm.test(\"Snapshot includes covered module.py\", () => pm.expect(pm.response.json().files.some(f => f.path === \"module.py\" && f.line_pct===100)).to.equal(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "16 Compare snapshot to itself",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{owner_token}}"
+          }
+        ],
+        "url": "{{ai_base_url}}/api/analysis/tests/projects/{{project_id}}/coverage/compare/?a={{snapshot_id}}&b={{snapshot_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"No spurious coverage regression\", () => { pm.expect(pm.response.json().summary.regressed===0 && pm.response.json().summary.improved===0).to.equal(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "17 Missing compare input rejected",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{owner_token}}"
+          }
+        ],
+        "url": "{{ai_base_url}}/api/analysis/tests/projects/{{project_id}}/coverage/compare/?a={{snapshot_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "18 Service reads pinned code version",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-API-KEY",
+            "value": "{{ai_key}}"
+          }
+        ],
+        "url": "{{ai_base_url}}/api/analysis/internal/f4/source/?project_id={{project_id}}&commit_sha={{head_commit}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Immutable source and analysis ready\", () => { pm.expect(pm.response.json().source_ready===true && pm.response.json().analysis_ready===true && pm.response.json().commit_sha===pm.environment.get(\"head_commit\") && pm.response.json().version_number===2).to.equal(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "19 Source rejects unauthorized service",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{ai_base_url}}/api/analysis/internal/f4/source/?project_id={{project_id}}&commit_sha={{head_commit}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "20 Source conflict rejects rewritten SHA",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-API-KEY",
+            "value": "{{ai_key}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{ai_base_url}}/api/analysis/internal/f4/source/",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"project_id\": \"{{project_id}}\",\n  \"project_name\": \"F4 fixture\",\n  \"commit_sha\": \"{{head_commit}}\",\n  \"files\": [\n    {\n      \"path\": \"module.py\",\n      \"content\": \"def value():\\n    return 999\\n\"\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+              "pm.test(\"Error code source_conflict\", () => { pm.expect(pm.response.json().code === \"source_conflict\").to.equal(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "21 Handoff without service key rejected",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{ai_base_url}}/api/analysis/internal/affected-runs/",
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "22 Invalid authenticated handoff rejected",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-API-KEY",
+            "value": "{{ai_key}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{ai_base_url}}/api/analysis/internal/affected-runs/",
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Error code invalid_request\", () => { pm.expect(pm.response.json().code === \"invalid_request\").to.equal(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "23 Authoritative manifest lists committed snapshot",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Internal-Key",
+            "value": "{{control_key}}"
+          }
+        ],
+        "url": "{{upm_base_url}}/api/upm/internal/f4/manifests/?project_id={{project_id}}&run_id={{run_id}}&include=coverage"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"One eligible manifest\", () => { pm.expect(pm.response.json().items.length===1 && pm.response.json().items[0].manifests.filter(m=>m.baseline_eligible && m.snapshot_id===pm.environment.get(\"snapshot_id\")).length===1).to.equal(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "24 Control rejects anonymous manifest",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{upm_base_url}}/api/upm/internal/f4/manifests/?project_id={{project_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+              "pm.test(\"Error code invalid_service_credentials\", () => { pm.expect(pm.response.json().code === \"invalid_service_credentials\").to.equal(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "25 Control rejects malformed claim",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Internal-Key",
+            "value": "{{control_key}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{upm_base_url}}/api/upm/internal/f4/claims/",
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Error code invalid_request\", () => { pm.expect(pm.response.json().code === \"invalid_request\").to.equal(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "26 Control rejects malformed commit",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Internal-Key",
+            "value": "{{control_key}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{upm_base_url}}/api/upm/internal/f4/commits/",
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Error code invalid_request\", () => { pm.expect(pm.response.json().code === \"invalid_request\").to.equal(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "27 Control rejects unauthorized commit",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{upm_base_url}}/api/upm/internal/f4/commits/",
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+              "pm.test(\"Error code invalid_service_credentials\", () => { pm.expect(pm.response.json().code === \"invalid_service_credentials\").to.equal(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "28 Notification unauthorized rejected",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{notification_base_url}}/api/notifications/internal/f4-summaries/",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"idempotency_key\": \"{{notification_test_id}}\",\n  \"project_id\": \"{{project_id}}\",\n  \"binding_id\": \"{{binding_id}}\",\n  \"affected_run_id\": \"{{run_id}}\",\n  \"user_id\": \"{{owner_id}}\",\n  \"kind\": \"terminal\",\n  \"recipient\": \"f4-postman@example.invalid\",\n  \"title\": \"F4 Postman fixture\",\n  \"message\": \"Isolated console delivery only\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+              "pm.test(\"Error code invalid_service_credentials\", () => { pm.expect(pm.response.json().code === \"invalid_service_credentials\").to.equal(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "29 Notification durable acceptance",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-F4-Notification-Token",
+            "value": "{{notification_key}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{notification_base_url}}/api/notifications/internal/f4-summaries/",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"idempotency_key\": \"{{notification_test_id}}\",\n  \"project_id\": \"{{project_id}}\",\n  \"binding_id\": \"{{binding_id}}\",\n  \"affected_run_id\": \"{{run_id}}\",\n  \"user_id\": \"{{owner_id}}\",\n  \"kind\": \"terminal\",\n  \"recipient\": \"f4-postman@example.invalid\",\n  \"title\": \"F4 Postman fixture\",\n  \"message\": \"Isolated console delivery only\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "pm.test(\"Receipt created\", () => { pm.expect(!!pm.response.json().receipt_id).to.equal(true); });",
+              "pm.environment.set(\"notification_receipt_id\", String(pm.response.json().receipt_id));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "30 Notification exact replay returns same receipt",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-F4-Notification-Token",
+            "value": "{{notification_key}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{notification_base_url}}/api/notifications/internal/f4-summaries/",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"idempotency_key\": \"{{notification_test_id}}\",\n  \"project_id\": \"{{project_id}}\",\n  \"binding_id\": \"{{binding_id}}\",\n  \"affected_run_id\": \"{{run_id}}\",\n  \"user_id\": \"{{owner_id}}\",\n  \"kind\": \"terminal\",\n  \"recipient\": \"f4-postman@example.invalid\",\n  \"title\": \"F4 Postman fixture\",\n  \"message\": \"Isolated console delivery only\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Same receipt\", () => { pm.expect(String(pm.response.json().receipt_id)===pm.environment.get(\"notification_receipt_id\")).to.equal(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "31 Notification conflicting replay rejected",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-F4-Notification-Token",
+            "value": "{{notification_key}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{notification_base_url}}/api/notifications/internal/f4-summaries/",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"idempotency_key\": \"{{notification_test_id}}\",\n  \"project_id\": \"{{project_id}}\",\n  \"binding_id\": \"{{binding_id}}\",\n  \"affected_run_id\": \"{{run_id}}\",\n  \"user_id\": \"{{owner_id}}\",\n  \"kind\": \"terminal\",\n  \"recipient\": \"f4-postman@example.invalid\",\n  \"title\": \"F4 Postman fixture\",\n  \"message\": \"Different fixture content\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+              "pm.test(\"Error code notification_conflict\", () => { pm.expect(pm.response.json().code === \"notification_conflict\").to.equal(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "32 Verify no duplicate run after replay",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{owner_token}}"
+          }
+        ],
+        "url": "{{ai_base_url}}/api/analysis/tests/projects/{{project_id}}/affected-runs/"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Still two runs\", () => { pm.expect(pm.response.json().runs.length===2).to.equal(true); });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
