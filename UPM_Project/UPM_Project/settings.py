@@ -23,7 +23,7 @@ DEBUG = os.environ.get('DEBUG', 'True') == 'True'
 
 # URLs للخدمات الأخرى (يمكن أن تكون عامة)
 AI_SERVICE_URL = os.getenv('AI_SERVICE_URL', 'http://upm_api_gateway:80/api/analysis/codefiles/')
-NOTIFICATION_SERVICE_URL = os.environ.get('NOTIFICATION_SERVICE_URL', 'http://notification_django:8000')
+NOTIFICATION_SERVICE_URL = os.environ.get('NOTIFICATION_SERVICE_URL', 'http://notification-service:8000')
 
 # ===== SECURITY: API Keys and Secret Keys =====
 # في التطوير: استخدم قيم افتراضية آمنة
@@ -356,7 +356,7 @@ F4_WEBHOOK_ENCRYPTION_KEY = os.environ.get("F4_WEBHOOK_ENCRYPTION_KEY", "")
 F4_ROLLOUT_ENABLED = os.environ.get("F4_ROLLOUT_ENABLED", "false").lower() == "true"
 CELERY_IMPORTS = ("core_upm.celery_tasks.upload_tasks", "core_upm.celery_tasks.affected_tasks")
 
-F4_AI_INTERNAL_URL = os.environ.get("F4_AI_INTERNAL_URL", "http://ai_django_app:8000/api/analysis/internal/")
+F4_AI_INTERNAL_URL = os.environ.get("F4_AI_INTERNAL_URL", "http://ai-web:8000/api/analysis/internal/")
 
 CELERY_BEAT_SCHEDULE = {
     "f4-reconcile": {"task": "affected_tasks.reconcile_bindings", "schedule": 60.0, "options": {"queue": "uploads"}},
