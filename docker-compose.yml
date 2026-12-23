@@ -42,7 +42,7 @@ services:
       - SECRET_KEY=${UPM_DJANGO_SECRET_KEY}
       - DEBUG=${DJANGO_DEBUG}
       - ALLOWED_HOSTS=localhost,127.0.0.1,0.0.0.0,web,upm_backend,upm_api_gateway,nginx,upm_django_app
-      - NOTIFICATION_SERVICE_URL=http://notification_django:8000
+      - NOTIFICATION_SERVICE_URL=http://notification-service:8000
       - CELERY_BROKER_URL=redis://shared_redis:6379/2
       - CELERY_RESULT_BACKEND=redis://shared_redis:6379/2
       - INTERNAL_SERVICE_KEY=${INTERNAL_SERVICE_KEY:-dev-internal-key-change-in-prod}
@@ -104,7 +104,7 @@ services:
       - F4_FIXTURE_RECORD_ID=${F4_FIXTURE_RECORD_ID:-}
       - SECRET_KEY=${AI_DJANGO_SECRET_KEY}
       - DEBUG=${AI_DJANGO_DEBUG}
-      - ALLOWED_HOSTS=${AI_DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,0.0.0.0,ai_django_app,ai_web,upm_django_app,upm_api_gateway,nginx}
+      - ALLOWED_HOSTS=${AI_DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,0.0.0.0,ai-web,ai_django_app,ai_web,upm_django_app,upm_api_gateway,nginx}
       - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
       # Feature 1 (test generation): test routes verify the user token with UPM's signing key
       - UPM_JWT_SIGNING_KEY=${UPM_DJANGO_SECRET_KEY}
@@ -123,7 +123,9 @@ services:
       redis:
         condition: service_started
     networks:
-      - upm_network
+      upm_network:
+        aliases:
+          - ai-web
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/')"]
       interval: 15s
