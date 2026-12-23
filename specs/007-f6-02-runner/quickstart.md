@@ -81,3 +81,13 @@ The fixture should expose real HTTP responses with measurable planted faults:
 - One page that redirects to `169.254.169.254` or otherwise to a blocked address.
 
 All planted results must come from real page content and network responses, not canned runner product code.
+
+### Chromium-only local runner image
+
+The regular runner image remains the default. If downloading its prebuilt Playwright base fails, the same runner sources can be built with the pinned Playwright 1.55.0 Chromium headless shell and its operating-system dependencies, without installing unused browsers:
+
+```powershell
+docker build -f Ai_project/frontend_runner/Dockerfile.chromium -t atdg-f6-runner:1 Ai_project/frontend_runner
+```
+
+This alternative retains the non-root runner user and the unchanged egress proxy / container security configuration. In the local manual acceptance, the alternative image launched Chromium as UID 1001. The F6 API uses `F6_WORKER_BROKER_URL` and `F6_WORKER_RESULT_BACKEND` on Redis DB 1; Compose forwards these into AI web. A real smoke run completed on both desktop and mobile with 16 passed checks and five artifacts; screenshot and trace downloads returned 200. A failed queue dispatch now closes a still-queued run atomically, releases the rate-limit slot, and keeps any already-claimed run intact if the broker acknowledgement was lost.

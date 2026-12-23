@@ -62,6 +62,34 @@ def test_create_run_dispatch_failure_returns_503(repo, factory, user):
         response = CreateRunView.as_view()(request, project_id=PROJECT_ID)
     assert response.status_code == 503
     assert response.data["error"]["code"] == "task_dispatch_failed"
+    run, = repo.list_by_project(PROJECT_ID, "123")
+    assert run["status"] == "environment_error"
+    assert run["error"]["code"] == "task_dispatch_failed"
+    assert repo.count_active("123") == 0
+
+
+def test_create_run_dispatch_ack_lost_after_worker_claim_returns_accepted(repo, factory, user):
+    request = factory.post(
+        f"/api/analysis/tests/projects/{PROJECT_ID}/frontend-runs",
+        {"target_url": "http://8.8.8.8:80", "configuration": {}},
+        format="json",
+    )
+    force_authenticate(request, user=user)
+
+    def claim_then_lose_ack(*args, **kwargs):
+        run_id = kwargs["args"][0]
+        assert repo.update_if_status(run_id, "queued", {"status": "running"})
+        raise ConnectionError("broker acknowledgement lost")
+
+    with patch("core_ai.views.frontend_test_views.ensure_can_use_project", return_value=None), \
+         patch("core_ai.views.frontend_test_views.RateLimiter") as limiter, \
+         patch("core_ai.views.frontend_test_views.current_app") as celery_app:
+        celery_app.send_task.side_effect = claim_then_lose_ack
+        response = CreateRunView.as_view()(request, project_id=PROJECT_ID)
+    assert response.status_code == 202
+    assert response.data["status"] == "running"
+    assert repo.count_active("123") == 1
+    limiter.return_value.decrement_counters.assert_not_called()
 
 
 def test_create_run_validation(repo, factory, user):

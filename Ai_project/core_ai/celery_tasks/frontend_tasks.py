@@ -268,7 +268,13 @@ def run_smoke(self, run_id):
                         run_id, int(age), stale_after)
             return {"run_id": run_id, "done": True, "reason": "stale_running"}
 
-    repo.update(run_id, {"status": RunStatus.RUNNING, "started_at": _utcnow_iso()})
+    running_fields = {"status": RunStatus.RUNNING, "started_at": _utcnow_iso()}
+    if current == RunStatus.QUEUED:
+        # Compete atomically with the API's dispatch-failure compensation.
+        if not repo.update_if_status(run_id, RunStatus.QUEUED, running_fields):
+            return {"run_id": run_id, "done": True, "reason": "already_claimed"}
+    else:
+        repo.update(run_id, running_fields)
     record_audit("status_changed", "worker", run_id, changes={
         "status": {"from": current, "to": RunStatus.RUNNING},
     })

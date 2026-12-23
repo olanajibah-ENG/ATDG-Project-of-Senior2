@@ -637,11 +637,9 @@ def test_run_smoke_terminal_update_retries(run_repo):
     FakeRunner, _ = _fake_runner_class(result)
 
     real_update = run_repo.update
-    calls = {"n": 0}
 
     def flaky_update(run_id, fields):
-        calls["n"] += 1
-        if calls["n"] == 2:
+        if fields.get("status") == RunStatus.COMPLETED:
             raise RuntimeError("mongo down")
         return real_update(run_id, fields)
 
