@@ -368,6 +368,19 @@ def test_create_scenario_success(repo, factory, user, secret_repo):
     assert "sup3r-secret" not in json.dumps(doc["secrets"])
     celery_app.send_task.assert_called_once()
 
+    run_id = response.data["run_id"]
+    results = [{"index": 0, "action": "goto", "status": "failed"}]
+    repo.update(run_id, {"steps": results})
+    request = factory.get(f"/api/analysis/tests/projects/{PROJECT_ID}/frontend-runs/{run_id}")
+    force_authenticate(request, user=user)
+    detail = GetRunView.as_view()(request, project_id=PROJECT_ID, run_id=run_id)
+    assert detail.status_code == 200
+    assert detail.data["steps"] == results
+    assert detail.data["scenario_steps"] == stored["scenario"]["steps"]
+    assert detail.data["scenario_viewports"] == ["desktop"]
+    assert detail.data["allow_submit"] is True
+    assert "sup3r-secret" not in json.dumps(detail.data, default=str)
+
 
 def test_create_scenario_requires_ownership(repo, factory, user, secret_repo):
     body = dict(SCENARIO_BODY)

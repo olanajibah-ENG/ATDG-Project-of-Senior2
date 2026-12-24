@@ -137,6 +137,8 @@ const FrontendRunDetailsPage: React.FC = () => {
   }
 
   const active = !isTerminal(run.status);
+  const canEditAndRerun = !active && (run.mode === 'smoke' ||
+    (run.mode === 'scenario' && Boolean(run.scenario_steps?.length)));
   const traces = run.artifacts.filter((a) => a.type === 'trace');
   const meta = [
     label('mode', run.mode),
@@ -150,7 +152,29 @@ const FrontendRunDetailsPage: React.FC = () => {
       title={run.target_url}
       subtitle={meta}
       crumbs={crumbs}
-      actions={<StatusBadge status={run.status} />}
+      actions={
+        <>
+          <StatusBadge status={run.status} />
+          {canEditAndRerun && (
+            <button
+              type="button"
+              className="ft-btn ft-btn--ghost ft-btn--sm"
+              onClick={() => navigate(`${FT_ROUTES.newRun}?project=${encodeURIComponent(project_id)}`, {
+                state: {
+                  mode: run.mode,
+                  targetUrl: run.target_url,
+                  steps: run.scenario_steps,
+                  viewports: run.viewports,
+                  crawlDepth: run.crawl_depth,
+                  allowSubmit: run.allow_submit,
+                },
+              })}
+            >
+              {t('details.editAndRerun')}
+            </button>
+          )}
+        </>
+      }
     >
       <ProblemBanner problem={problem} onRetry={() => setReloadKey((k) => k + 1)} />
 

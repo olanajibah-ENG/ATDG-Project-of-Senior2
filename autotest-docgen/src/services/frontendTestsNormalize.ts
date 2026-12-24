@@ -9,6 +9,7 @@ import type {
   RunDetail, RunListItem, RunSummary, ScenarioStep,
 } from '../types/frontendTests';
 import { isTerminal } from '../types/frontendTests';
+import { fromBackendStep } from './frontendTestsUtils';
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -142,10 +143,10 @@ export const normalizeRunDetail = (raw: unknown, fallbackProjectId = ''): RunDet
   const ai = isObj(r.ai_values) ? r.ai_values : null;
   const err = isObj(r.error) ? r.error : null;
   const pages = arr(r.pages).map(normalizePage).filter((p): p is FtPage => p !== null);
-  // only real results have a status; while the run is queued/running `steps` still holds the submitted steps
+  // Older responses may put submitted steps in the same field as step results.
   const steps = arr(r.steps).filter((s) => isObj(s) && typeof s.status === 'string').map(normalizeStepResult).filter((s): s is FtStepResult => s !== null);
   const config = isObj(r.configuration) ? r.configuration : {};
-  const viewports = arr(r.viewports).filter((v): v is string => typeof v === 'string');
+  const viewports = arr(r.scenario_viewports ?? r.viewports ?? config.viewports).filter((v): v is string => typeof v === 'string');
   const derivedViewports = [...new Set([...pages.map((p) => p.viewport), ...steps.map((s) => s.viewport ?? '')].filter(Boolean))];
   return {
     run_id: base?.run_id ?? '',
@@ -156,6 +157,8 @@ export const normalizeRunDetail = (raw: unknown, fallbackProjectId = ''): RunDet
     finished_at: base?.finished_at ?? null,
     summary: base?.summary ?? null,
     project_id: str(r.project_id) ?? fallbackProjectId,
+    scenario_steps: arr(r.scenario_steps).filter(isObj).map(fromBackendStep),
+    allow_submit: r.allow_submit === true,
     crawl_depth: num(r.crawl_depth) ?? num(config.crawl_depth),
     viewports: viewports.length > 0 ? viewports : derivedViewports,
     started_at: str(r.started_at),

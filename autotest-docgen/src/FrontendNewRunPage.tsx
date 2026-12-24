@@ -14,11 +14,11 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, Loader2 } from 'lucide-react';
 import FtLayout from './components/FrontendTests/FtLayout';
 import { ProblemBanner, useCountdown } from './components/FrontendTests/FtCommon';
-import ScenarioBuilder, { type SecretDraft } from './components/FrontendTests/ScenarioBuilder';
+import ScenarioBuilder, { newSecret, type SecretDraft } from './components/FrontendTests/ScenarioBuilder';
 import { useFtT } from './locales/frontendTestsTranslations';
 import frontendTestsApi from './services/frontendTestsApi.service';
 import {
-  FT_ROUTES, MAX_STEPS, SECRET_NAME_RE, draftToStep, newDraft, normalizeName, stepToDraft, suggestProjectName,
+  FT_ROUTES, MAX_STEPS, SECRET_NAME_RE, draftToStep, newDraft, normalizeName, secretNameOf, stepToDraft, suggestProjectName,
   validateDraft, validateTargetUrl, type StepDraft,
 } from './services/frontendTestsUtils';
 import {
@@ -36,7 +36,15 @@ const FrontendNewRunPage: React.FC = () => {
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const { t, label } = useFtT();
-  const prefill = (location.state ?? {}) as { mode?: RunMode; steps?: ScenarioStep[]; targetUrl?: string };
+  const prefill = (location.state ?? {}) as {
+    mode?: RunMode;
+    steps?: ScenarioStep[];
+    targetUrl?: string;
+    crawlDepth?: number | null;
+    viewports?: string[];
+    allowSubmit?: boolean;
+  };
+  const savedViewports = VIEWPORTS.filter((viewport) => prefill.viewports?.includes(viewport));
 
   // ── form state ────────────────────────────────────────────────────────────
   const [mode, setMode] = useState<RunMode>(prefill.mode && RUN_MODES.includes(prefill.mode) ? prefill.mode : 'smoke');
@@ -45,13 +53,16 @@ const FrontendNewRunPage: React.FC = () => {
   const [nameEdited, setNameEdited] = useState(false);
   const [existingId, setExistingId] = useState(searchParams.get('project') ?? '');
   const [projects, setProjects] = useState<UpmProject[]>([]);
-  const [crawlDepth, setCrawlDepth] = useState<0 | 1>(1);
-  const [viewports, setViewports] = useState<Viewport[]>(defaultViewports(prefill.mode ?? 'smoke'));
+  const [crawlDepth, setCrawlDepth] = useState<0 | 1>(prefill.crawlDepth === 0 ? 0 : 1);
+  const [viewports, setViewports] = useState<Viewport[]>(savedViewports.length ? savedViewports : defaultViewports(prefill.mode ?? 'smoke'));
   const [ownership, setOwnership] = useState(false);
-  const [allowSubmit, setAllowSubmit] = useState(false);
+  const [allowSubmit, setAllowSubmit] = useState(prefill.allowSubmit === true);
   const [aiValues, setAiValues] = useState(false);
   const [steps, setSteps] = useState<StepDraft[]>(() => (prefill.steps && prefill.steps.length > 0 ? prefill.steps.map(stepToDraft) : [newDraft('goto')]));
-  const [secrets, setSecrets] = useState<SecretDraft[]>([]);
+  const [secrets, setSecrets] = useState<SecretDraft[]>(() => {
+    const names = new Set(prefill.steps?.map((step) => secretNameOf(step.value)));
+    return Array.from(names).filter((name): name is string => !!name).map((name) => ({ ...newSecret(), name }));
+  });
 
   const [showErrors, setShowErrors] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -67,7 +78,7 @@ const FrontendNewRunPage: React.FC = () => {
   }, []);
 
   // viewport default follows the mode until the user touches the checkboxes
-  const viewportsTouched = useRef(false);
+  const viewportsTouched = useRef(savedViewports.length > 0);
   useEffect(() => {
     if (!viewportsTouched.current) setViewports(defaultViewports(mode));
   }, [mode]);
