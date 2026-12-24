@@ -30,6 +30,14 @@ class RunSerializer(serializers.Serializer):
     artifacts_expired = serializers.BooleanField(read_only=True, required=False)
 
 
+class RunDetailSerializer(RunSerializer):
+    """Expose the original scenario separately from execution results."""
+
+    scenario_steps = serializers.ListField(source="scenario.steps", read_only=True)
+    scenario_viewports = serializers.ListField(source="scenario.viewports", read_only=True)
+    allow_submit = serializers.BooleanField(source="scenario.allow_submit", read_only=True)
+
+
 class ArtifactSerializer(serializers.Serializer):
     """Serializer for artifact entries embedded on a run (Spec 05)."""
 

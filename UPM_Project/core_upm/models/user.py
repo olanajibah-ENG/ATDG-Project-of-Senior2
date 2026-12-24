@@ -29,6 +29,17 @@ class UserProfile(models.Model):
     user=models.OneToOneField(User,on_delete=models.CASCADE,primary_key=True,related_name='profile')
     role = models.ForeignKey(Role, on_delete=models.SET_NULL, null=True, blank=True,verbose_name="Default Role")
     full_name=models.CharField(max_length=255,verbose_name="Full Name")
+    student_id = models.CharField(max_length=64, blank=True, default="")
+    university = models.CharField(max_length=150, blank=True, default="")
+    major = models.CharField(max_length=150, blank=True, default="")
+    academic_year = models.CharField(max_length=64, blank=True, default="")
+    language = models.CharField(
+        max_length=2, choices=[("ar", "Arabic"), ("en", "English")], blank=True, default="",
+    )
+    theme = models.CharField(
+        max_length=6, choices=[("light", "Light"), ("dark", "Dark"), ("system", "System")],
+        blank=True, default="",
+    )
     signup_date=models.DateTimeField(auto_now_add=True,verbose_name="Signup Date")
     last_seen = models.DateTimeField(
         null=True, blank=True,
@@ -59,3 +70,8 @@ class UserProfile(models.Model):
             user=instance, 
             full_name=instance.username 
         )
+
+
+class UserProfilePhoto(models.Model):
+    profile = models.OneToOneField(UserProfile, on_delete=models.CASCADE, primary_key=True)
+    content = models.BinaryField()

@@ -36,6 +36,7 @@ from core_ai.services.frontend_testing.errors import (
 from core_ai.serializers.frontend_test_serializer import (
     AISuggestSerializer,
     CreateRunSerializer,
+    RunDetailSerializer,
     RunSerializer,
 )
 from core_ai.services.frontend_testing.scenario_validator import (
@@ -358,7 +359,7 @@ class GetRunView(F6APIView):
                 raise not_found("Run not found.")
             if run.get("user_id") != _user_id(request) or run.get("project_id") != str(project_id):
                 raise not_found("Run not found.")
-            return Response(RunSerializer(run).data, status=200)
+            return Response(RunDetailSerializer(run).data, status=200)
         except ApiError:
             raise
         except Exception as exc:

@@ -151,6 +151,8 @@ export interface RunListItem {
 
 export interface RunDetail extends RunListItem {
   project_id: string;
+  scenario_steps?: ScenarioStep[];
+  allow_submit?: boolean;
   crawl_depth?: number | null;
   viewports: string[];
   started_at: string | null;
