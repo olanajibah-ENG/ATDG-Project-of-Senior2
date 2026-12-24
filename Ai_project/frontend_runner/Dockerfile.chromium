@@ -1,0 +1,11 @@
+FROM python:3.10-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+WORKDIR /app
+RUN sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources && printf 'Acquire::Retries "2";\nAcquire::https::Timeout "25";\n' > /etc/apt/apt.conf.d/99manual-network
+RUN python -m pip install --no-cache-dir playwright==1.55.0 && python -m playwright install-deps chromium && python -m playwright install --only-shell chromium
+RUN groupadd -g 1001 pwuser && useradd -m -u 1001 -g pwuser pwuser && mkdir -p /out && chown -R pwuser:pwuser /out /app /ms-playwright
+COPY runner.py /app/runner.py
+COPY guard.py /app/guard.py
+COPY modes /app/modes
+USER pwuser
+ENTRYPOINT ["python", "/app/runner.py"]

@@ -53,6 +53,13 @@ def test_update_run(repo):
     assert repo.get(created["run_id"])["status"] == "running"
 
 
+def test_update_if_status_cannot_close_a_claimed_run(repo):
+    run_id = repo.create(_run())["run_id"]
+    assert repo.update_if_status(run_id, "queued", {"status": "running"})
+    assert not repo.update_if_status(run_id, "queued", {"status": "environment_error"})
+    assert repo.get(run_id)["status"] == "running"
+
+
 def test_id_generation_is_unique():
     ids = {new_run_id() for _ in range(100)}
     assert len(ids) == 100

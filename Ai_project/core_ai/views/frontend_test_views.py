@@ -312,6 +312,23 @@ class CreateRunView(F6APIView):
                 )
             except Exception as exc:
                 logger.error("[F6] Task dispatch failed: %s", exc)
+                # The broker may have accepted the task before its acknowledgement
+                # was lost. Only close a run which the worker has not claimed.
+                closed = get_run_repo().update_if_status(
+                    created["run_id"], RunStatus.QUEUED, {
+                        "status": RunStatus.ENVIRONMENT_ERROR,
+                        "error": {
+                            "code": "task_dispatch_failed",
+                            "message": "Task queue unavailable. Try again shortly.",
+                            "details": {},
+                        },
+                        "finished_at": _utcnow_iso_view(),
+                    },
+                )
+                if not closed:
+                    current = get_run_repo().get(created["run_id"])
+                    if current is not None:
+                        return Response(RunSerializer(current).data, status=status.HTTP_202_ACCEPTED)
                 f6_secrets.delete_for_run(created["run_id"])
                 limiter.decrement_counters(user_id, target_url)
                 raise ApiError(

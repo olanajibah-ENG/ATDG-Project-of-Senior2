@@ -42,6 +42,11 @@ class FrontendRunRepo(ABC):
         pass
 
     @abstractmethod
+    def update_if_status(self, run_id: str, status: str, fields: Dict) -> bool:
+        """Atomically update the run only if its current status matches."""
+        pass
+
+    @abstractmethod
     def count_active(self, user_id: str) -> int:
         """Count runs in queued/running status for a user (rate limit)."""
         pass
@@ -94,6 +99,15 @@ class InMemoryFrontendRunRepo(FrontendRunRepo):
             if run_id in self._runs:
                 self._runs[run_id].update(fields)
                 self._runs[run_id]["updated_at"] = datetime.utcnow()
+
+    def update_if_status(self, run_id: str, status: str, fields: Dict) -> bool:
+        with self._lock:
+            run = self._runs.get(run_id)
+            if run is None or run.get("status") != status:
+                return False
+            run.update(fields)
+            run["updated_at"] = datetime.utcnow()
+            return True
 
     def count_active(self, user_id: str) -> int:
         with self._lock:
@@ -188,6 +202,14 @@ class MongoFrontendRunRepo(FrontendRunRepo):
         fields = dict(fields)
         fields["updated_at"] = datetime.utcnow()
         self._col().update_one({"run_id": run_id}, {"$set": fields})
+
+    def update_if_status(self, run_id: str, status: str, fields: Dict) -> bool:
+        fields = dict(fields)
+        fields["updated_at"] = datetime.utcnow()
+        result = self._col().update_one(
+            {"run_id": run_id, "status": status}, {"$set": fields}
+        )
+        return result.matched_count == 1
 
     def count_active(self, user_id: str) -> int:
         return self._col().count_documents(
