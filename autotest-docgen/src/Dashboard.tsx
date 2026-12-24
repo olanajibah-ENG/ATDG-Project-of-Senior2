@@ -21,6 +21,7 @@ import { useToast } from './components/Toast/Toast';
 import NotificationBell from './components/NotificationBell';
 import ChatWidget from './components/ChatWidget/ChatWidget';
 import ProfileModal from './components/ProfileModal/ProfileModal';
+import { useAccountProfile } from './components/ProfileModal/useAccountProfile';
 import ChangePasswordModal from './components/ChangePasswordModal/ChangePasswordModal';
 import SecurityModal from './components/SecurityModal/SecurityModal';
 import HelpModal from './components/HelpModal/HelpModal';
@@ -58,6 +59,10 @@ type CodeSubmitPayload = {
 const Dashboard: React.FC = () => {
     const navigate = useNavigate();
     const { user, logout } = useContext(AuthContext);
+    const accountProfile = useAccountProfile(user?.id?.toString());
+    const accountAvatar = accountProfile.photo ? (
+        <img src={accountProfile.photo} alt="" style={{ width: '100%', height: '100%', borderRadius: 'inherit', objectFit: 'cover' }} />
+    ) : user?.username?.charAt(0).toUpperCase() || 'U';
     const { language, setLanguage } = useLanguage();
     const { showAlert, AlertComponent } = useAlert();
     // The toast lives above the routes, so it is still visible after navigate('/diagram').
@@ -1368,25 +1373,28 @@ const Dashboard: React.FC = () => {
                     {/* User Avatar & Dropdown */}
                     <div className="user-section">
                         <button
+                            type="button"
+                            aria-label={language === 'ar' ? 'قائمة الحساب' : 'Account menu'}
+                            aria-expanded={showUserDropdown}
                             onClick={() => {
                                 setShowUserDropdown(!showUserDropdown);
                             }}
                             className="unified-theme-toggle"
                         >
                             <div className="user-avatar">
-                                {user?.username?.charAt(0).toUpperCase() || 'U'}
+                                {accountAvatar}
                             </div>
                         </button>
 
                         {showUserDropdown && (
-                            <div className="user-dropdown">
+                            <div className="user-dropdown show">
                                 <div className="dropdown-header">
                                     <div className="user-info">
                                         <div className="user-avatar">
-                                            {user?.username?.charAt(0).toUpperCase() || 'U'}
+                                            {accountAvatar}
                                         </div>
                                         <div>
-                                            <div className="user-name">{user?.username || 'User'}</div>
+                                            <div className="user-name">{accountProfile.profile?.full_name || user?.username || 'User'}</div>
                                             <div className="user-email">{user?.email || 'user@example.com'}</div>
                                         </div>
                                     </div>
@@ -1490,10 +1498,10 @@ const Dashboard: React.FC = () => {
                 <div className="sidebar-footer">
                     <div className="user-profile">
                         <div className="user-avatar">
-                            {user?.username?.charAt(0).toUpperCase() || 'U'}
+                            {accountAvatar}
                         </div>
                         <div className="user-details">
-                            <div className="user-name">{user?.username || 'User'}</div>
+                            <div className="user-name">{accountProfile.profile?.full_name || user?.username || 'User'}</div>
                             <div className="user-role">{language === 'ar' ? 'طالب' : 'Student'}</div>
                         </div>
                     </div>
@@ -1611,12 +1619,7 @@ const Dashboard: React.FC = () => {
                 <ProfileModal
                     isOpen={showProfileModal}
                     onClose={() => setShowProfileModal(false)}
-                    user={user}
-                    onSave={(data: any) => {
-                        logger.log('Profile updated:', data);
-                        setShowProfileModal(false);
-                    }}
-                    isLoading={false}
+                    account={accountProfile}
                 />
             )}
 
