@@ -79,3 +79,18 @@ repeat the command without --signup.
 * Under each id, raw_units contains first generation replies and units contains
   only accepted code. Map filenames through chunk results. A raw answer can
   be invalid Python. Spec 02 owns merging and AST checks.
+
+## Raw-only mode (--raw-only)
+
+`run_batch.py --raw-only` generates the unit-v5 answers and stops: the job
+carries `lite_raw_only`, so `_finish` completes at stage `generated` instead of
+handing over to the sandbox, and repair-v2 never runs (no sandbox means no
+repairable failures). Chunk sizing drops the repair factor
+(`repairs=0` in the budget). Each unit still writes `raw_units/<chunk>_<pos>.py`
+plus a local `ast.parse` form check recorded as `syntax: ok|error` in
+`records_summary.json`; unit status becomes `raw_generated`, `syntax_error`, or
+the record's own failure reason. `blocked_quota` still exits 75 and resumes via
+`lite_previous` (previous-job attempts are read for raw answers). The eval tag
+and idempotency keys gain a `:raw` marker, and `raw_only` is part of the frozen
+manifest. Real execution happens only on GitHub Actions; `map_failures.py`
+then joins eval logs back to `unit_source_map` in `merge_report.json`.

@@ -1,5 +1,6 @@
 """TestGenEvalLite local runner. Prepare on host, execute inside ai_web."""
 import argparse
+import ast
 import hashlib
 import json
 import os
@@ -22,6 +23,25 @@ PIP_NAMES = {
     "sympy/sympy": "sympy",
 }
 PIP_VERSION_FIXES = {("pytest", "6.3"): "6.2.5"}   # no pytest 6.3 release on PyPI
+
+_FENCE = re.compile(r"```(?:python|py)?\s*\n(.*?)```", re.DOTALL)
+
+
+def extract_code(text):
+    """Raw model answer -> python source (same rule as tgeval_lite.merge_unit_tests)."""
+    blocks = _FENCE.findall(text or "")
+    if blocks:
+        return max(blocks, key=len).strip("\n")
+    return (text or "").strip("\n")
+
+
+def syntax_ok(text):
+    """Local form check only: ast.parse, no import, no execution."""
+    try:
+        ast.parse(extract_code(text))
+        return True
+    except (SyntaxError, ValueError):
+        return False
 
 
 def lite_requirements(row):
@@ -95,10 +115,11 @@ def retry(call):
 
 
 class Batch:
-    def __init__(self, out, backend, config, digest):
+    def __init__(self, out, backend, config, digest, raw_only=False):
         self.out, self.api, self.config = out, backend, config
+        self.raw_only = raw_only
         manifest = out / "run_manifest.json"
-        expected = dict(config, dataset_sha256=digest, owner=backend.owner)
+        expected = dict(config, dataset_sha256=digest, owner=backend.owner, raw_only=raw_only)
         self.path = out / "run_state.json"
         if manifest.exists():
             if read(manifest) != expected:
@@ -123,7 +144,7 @@ class Batch:
                 if row.get("done"):
                     atomic(root / "records_summary.json", [
                         dict(unit_id=u, status=r["status"], reason_code=r["reason"], file=r["file"],
-                             requests=r.get("requests", 0))
+                             requests=r.get("requests", 0), syntax=r.get("syntax"))
                         for c in row["chunks"] for u, r in c["results"].items()])
         atomic(self.path, self.state)
 
@@ -144,7 +165,9 @@ class Batch:
                 if plan["status"] != "completed":
                     raise RuntimeError("Planning failed")
                 units = plan["units"]
-                groups = chunks(units, self.config)
+                # raw-only never repairs: size chunks for generate requests only
+                budget = dict(self.config, repairs=0) if self.raw_only else self.config
+                groups = chunks(units, budget)
                 count = plan.get("definition_count", len(units))
                 state.update(chunk_count=len(groups), unit_count=len(units), definition_count=count,
                              no_output_reason=None if units else "no_eligible_units",
@@ -190,14 +213,23 @@ class Batch:
                 atomic(raw, item["raw"])
             if stopped and item["unfinished"]:
                 continue
-            if item["status"] in ("pending", "generated"):
+            # raw-only: "generated" is the success terminal (no sandbox, no repair);
+            # the full pipeline still treats it as incomplete at a final job
+            if item["status"] == "pending" or (item["status"] == "generated" and not self.raw_only):
                 raise RuntimeError("Incomplete terminal job")
             if item["status"] == "ready":
                 if not item.get("test_code"):
                     raise RuntimeError("Missing ready code")
                 atomic(self.out / rid / "units" / name, item["test_code"])
-            c["results"][uid] = dict(status=item["status"], reason=item.get("reason_code"), file=name,
-                                     requests=item.get("provider_requests", 0))
+            entry = dict(status=item["status"], reason=item.get("reason_code"), file=name,
+                         requests=item.get("provider_requests", 0))
+            if self.raw_only:
+                if item.get("raw"):
+                    entry["syntax"] = "ok" if syntax_ok(item["raw"]) else "error"
+                    entry["status"] = "syntax_error" if entry["syntax"] == "error" else "raw_generated"
+                else:
+                    entry["syntax"] = None
+            c["results"][uid] = entry
             self.save()
         left = [u for u in pending if u not in c["results"]]
         c.update(active=False, done=not left)
@@ -209,12 +241,13 @@ class Batch:
 
 
 class Local:
-    def __init__(self, config, signup):
+    def __init__(self, config, signup, raw_only=False):
         import requests
         from django.conf import settings
         from core_ai.services.test_generation.repo import get_job_repo
         self.jobs = get_job_repo()
         self.config = config
+        self.raw_only = raw_only
         self.base = settings.UPM_INTERNAL_URL.rstrip("/") + "/api/upm/"
         self.http = requests.Session()
         self.auth = dict(username=os.environ["ATDG_USERNAME"], password=os.environ["ATDG_PASSWORD"])
@@ -291,19 +324,22 @@ class Local:
         job = new_job(user_id=self.owner, project_id=project, version_number=selected.version_number,
                       levels=["unit"], paths=[], files=[dict(f, status="pending", analysis_requests=0,
                                                              requested_at=None, reason=None) for f in selected.files])
-        job.update(idempotency_key=self.config["tag"] + ":" + key, lite_freeze=self.config,
+        job.update(idempotency_key=self.config["tag"] + (":raw" if self.raw_only else "") + ":" + key,
+                   lite_freeze=self.config,
                    lite_plan_only=units is None,
+                   lite_raw_only=bool(self.raw_only),
                    lite_requirements=lite_requirements(row),
                    skip_snapshot=True, max_model_requests=self.config["limit"])
         if units is not None:
             if previous:
                 prior = self.jobs.get(previous)
                 if not prior or any(prior.get(k) != job[k] for k in (
-                        "user_id", "project_id", "version_number", "lite_freeze")):
+                        "user_id", "project_id", "version_number", "lite_freeze", "lite_raw_only")):
                     raise ValueError("Invalid resume source")
             job.update(lite_units=units, lite_previous=previous)
         current, created = self.jobs.create_or_replay(job)
-        for field in ("project_id", "version_number", "lite_freeze", "lite_units", "lite_previous"):
+        for field in ("project_id", "version_number", "lite_freeze", "lite_units", "lite_previous",
+                      "lite_raw_only"):
             if current.get(field) != job.get(field):
                 raise ValueError("Idempotency conflict")
         if created or current["stage"] == "queued":
@@ -336,11 +372,16 @@ class Local:
             dispatched = {}
         for r in records.values():
             r["provider_requests"] = dispatched.get(r.get("record_id"), 0)
-        for a in get_attempt_repo().list(jid):
-            if a["purpose"] == "generate" and a.get("answer_text"):
-                records[a["unit_id"]]["raw"] = a["answer_text"]
-            if a.get("outcome") in ("quota_blocked", "model_unavailable", "blocked_quota", "environment_error"):
-                result["stopped_unit"] = a["unit_id"]
+        # resumed chunks keep their answers in the previous job's attempts
+        attempt_jobs = [jid] + [p for p in [job.get("lite_previous")] if p]
+        for jid_ in attempt_jobs:
+            for a in get_attempt_repo().list(jid_):
+                if a["unit_id"] not in records:
+                    continue
+                if a["purpose"] == "generate" and a.get("answer_text"):
+                    records[a["unit_id"]]["raw"] = a["answer_text"]
+                if a.get("outcome") in ("quota_blocked", "model_unavailable", "blocked_quota", "environment_error"):
+                    result["stopped_unit"] = a["unit_id"]
         return dict(result, records=records)
 
 
@@ -351,6 +392,8 @@ def main():
     parser.add_argument("--out", type=Path, default=Path("lite-local/results"))
     parser.add_argument("--signup", action="store_true")
     parser.add_argument("--smoke", action="store_true")
+    parser.add_argument("--raw-only", action="store_true",
+                        help="generate unit answers only: no sandbox run, no repair; raw_units/ is the output")
     args = parser.parse_args()
     if args.prepare:
         prepare(args.prepare, args.data)
@@ -368,8 +411,8 @@ def main():
     if len(rows) != 160 or len(by_id) != 160 or any(not isinstance(r["version"], str) for r in rows):
         raise ValueError("Invalid dataset")
     digest = hashlib.sha256(args.data.read_bytes()).hexdigest()
-    api = Local(config, args.signup)
-    batch = Batch(args.out, api, config, digest)
+    api = Local(config, args.signup, raw_only=args.raw_only)
+    batch = Batch(args.out, api, config, digest, raw_only=args.raw_only)
     return batch.run([by_id[k] for k in SMOKE] if args.smoke else rows)
 
 

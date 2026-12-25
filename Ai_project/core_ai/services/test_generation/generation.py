@@ -55,7 +55,18 @@ def planned_work_items(job):
 def create_records(job, record_repo):
     """One record per eligible (planned unit, requested level), in plan order."""
     records = [new_record(job["job_id"], unit, level) for unit, level in planned_work_items(job)]
-    if job.get("f4_candidates") is not None:
+    if job.get("lite_previous"):
+        previous = {r["unit_id"]: r for r in record_repo.list(job["lite_previous"])}
+        for record in records:
+            old = previous.get(record["unit_id"])
+            if old and old["status"] in ("generated", "generation_failed", "test_failed"):
+                # Resume sandbox/repair work without publishing a previous acceptance.
+                for field in ("status", "test_code", "test_path", "attempts", "attempts_used",
+                              "model", "prompt_version", "reason_code", "reason_detail",
+                              "run_result", "eval_tag", "repair_closed"):
+                    if field in old:
+                        record[field] = old[field]
+    if job.get("f4_candidates") is not None or "lite_units" in job:
         for record in records:
             identity = [job["job_id"], record["unit_id"], record["level"], record.get("group_id", "")]
             record["record_id"] = "t_" + test_sha256(str(identity))
@@ -96,7 +107,7 @@ def _planned_target(job, record):
 def _finish(job, repo, record_repo, *, stop_reason=None):
     stop_reason = stop_reason or (job.get("error") or {}).get("code")
     counts = record_repo.counts(job["job_id"])
-    if counts.get(RecordStatus.READY, 0) or counts.get(RecordStatus.GENERATED, 0) or any(record_repo.next_repairable(job['job_id'], level) for level in STRATEGIES):
+    if not job.get("lite_raw_only") and (counts.get(RecordStatus.READY, 0) or counts.get(RecordStatus.GENERATED, 0) or any(record_repo.next_repairable(job['job_id'], level) for level in STRATEGIES)):
         # S3: generated tests are run next. A stop reason is kept on the job and shown at the end.
         repo.update(job["job_id"], {
             "progress": progress_from_records(counts, job["plan"]),
@@ -150,6 +161,8 @@ def run_generation_pass(job_id, repo, record_repo, attempt_repo, reader, llm, no
         system, user = strategy.build_prompt(context, adapter)
         request_hash = strategy.request_hash(context)
         eval_tag = settings.TESTGEN_EVAL_TAG
+        if "lite_freeze" in job:
+            eval_tag = f"lite:{eval_tag}:{job['lite_freeze']['model']}"
         if eval_tag:
             request_hash = test_sha256(f"{request_hash}:{eval_tag}")
         common = dict(job_id=job_id, record_id=record["record_id"], unit_id=record["unit_id"],
@@ -172,10 +185,16 @@ def run_generation_pass(job_id, repo, record_repo, attempt_repo, reader, llm, no
             record_repo.update(record["record_id"], {"budget_blocked": True})
             return PassResult(done=False)
         except ModelUnavailable:
+            if "lite_units" in job:
+                repo.update(job_id, {"status": JobStatus.FAILED, "error": {"code": "model_unavailable"}})
+                return PassResult(done=True)
             return _finish(job, repo, record_repo, stop_reason=StopReason.MODEL_UNAVAILABLE)
         except QuotaExceeded as exc:
             return block_for_quota(job, repo, record_repo, exc)
         except GatewayUnavailable:
+            if "lite_units" in job:
+                repo.update(job_id, {"status": JobStatus.FAILED, "error": {"code": "gateway_unavailable"}})
+                return PassResult(done=True)
             return _finish(job, repo, record_repo, stop_reason=StopReason.ENVIRONMENT_ERROR)
 
         python_paths = [f["path"] for f in job["files"] if is_python(f.get("file_type"), f.get("path"))]

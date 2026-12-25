@@ -93,6 +93,15 @@ def run_pass(job_id, repo, reader, request_analysis, now, max_wait_seconds=600,
     file_graphs = [loader.load_file(path, analysis) for path, analysis in ready]
     project_graph = resolver.resolve_calls(merge.merge(file_graphs), file_graphs)
     plan, no_unit_paths = planner.build_plan(ready, skipped_files, job["levels"], project_graph)
+    if not waiting and "lite_units" in job:
+        wanted = job["lite_units"]
+        # Match planner.work_items, which indexes definitions by unit id.
+        index = {u["id"]: u for u in plan["units"]}
+        selected = [u for key, u in index.items() if key in wanted]
+        if [u["id"] for u in selected] != wanted:
+            repo.update(job_id, {"status": JobStatus.FAILED, "error": {"code": "unit_map_changed"}})
+            return PassResult(done=True)
+        plan.update(units=selected, work_items_count=len(selected))
     for entry in files:
         if entry["path"] in no_unit_paths:
             entry["status"], entry["reason"] = FileStatus.SKIPPED, SkipReason.NO_UNITS

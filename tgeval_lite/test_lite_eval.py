@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import handoff
 import lite_common
+import map_failures
 import merge_unit_tests
 import make_batch
 import make_predictions
@@ -440,6 +441,144 @@ class MergeUnitTests(unittest.TestCase):
                 make_predictions.main()
             pred = json.loads((eval_in / "predictions.jsonl").read_text().splitlines()[0])
             self.assertIn("def test_ra", pred["preds"]["full"][0])
+
+    def test_unit_source_map_links_final_names_to_units(self):
+        with tempfile.TemporaryDirectory() as td:
+            row = self._row(td,
+                units={"0000_00.py": "# unit: c.py::a\nclass TestA:\n    def test_m(self):\n        assert True\n\ndef test_a():\n    assert True\n",
+                       "0000_01.py": "# unit: c.py::b\ndef helper():\n    return 1\n\ndef test_b():\n    assert helper() == 1\n"},
+                manifest=self._manifest(["c.py::a"], ["c.py::b"]))
+            out, rep = self._merge(row, "ready", td)
+            self.assertTrue(rep["ok"])
+            smap = rep["unit_source_map"]
+            self.assertEqual(smap["test_a"]["unit_id"], "c.py::a")
+            self.assertEqual(smap["TestA"]["unit_id"], "c.py::a")
+            self.assertEqual(smap["TestA::test_m"]["unit_id"], "c.py::a")
+            self.assertEqual(smap["test_b"]["unit_id"], "c.py::b")
+            self.assertEqual(smap["test_b"]["file"], "0000_01.py")
+            self.assertEqual(len(smap["test_b"]["lines"]), 2)
+            self.assertIn("c.py::a", rep["unit_line_ranges"])
+            # line numbers point into the real merged file
+            merged = (out / "merged_test.py").read_text().splitlines()
+            s, e = smap["test_b"]["lines"]
+            self.assertIn("def test_b", merged[s - 1])
+
+    def test_unit_source_map_records_renames(self):
+        with tempfile.TemporaryDirectory() as td:
+            row = self._row(td,
+                units={"0000_00.py": "# unit: c.py::a\ndef dup():\n    return 1\n\ndef test_a():\n    assert dup() == 1\n",
+                       "0000_01.py": "# unit: c.py::b\ndef dup():\n    return 2\n\ndef test_b():\n    assert dup() == 2\n"},
+                manifest=self._manifest(["c.py::a", "c.py::b"]))
+            out, rep = self._merge(row, "ready", td)
+            self.assertTrue(rep["ok"])
+            smap = rep["unit_source_map"]
+            self.assertIn("dup__lite1", smap)
+            self.assertEqual(smap["dup__lite1"]["renamed_from"], "dup")
+            self.assertEqual(smap["dup__lite1"]["unit_id"], "c.py::b")
+            self.assertNotIn("renamed_from", smap["dup"])
+
+
+class MapFailuresTests(unittest.TestCase):
+    """map_failures.py: Actions eval logs -> failures_by_unit.json."""
+
+    LOG = """>>>>> Tests config full pred
+============================= test session starts ==============================
+collected 2 items
+
+________________________________ test_a ________________________________
+merged_test.py:5: in test_a
+    assert False
+E   AssertionError: assert False
+=========================== short test summary info ============================
+FAILED merged_test.py::test_a - AssertionError: assert False
+>>>>> Some Tests Failed
+"""
+
+    def _setup(self, td, report=None, log=None, results=None):
+        root = Path(td)
+        row = root / "merged_raw" / "row1"
+        row.mkdir(parents=True)
+        (row / "merge_report.json").write_text(json.dumps(report or {
+            "ok": True, "units_excluded": 0,
+            "tests": {"test_a": "u.py::a", "test_b": "u.py::b"},
+            "unit_source_map": {
+                "test_a": {"unit_id": "u.py::a", "file": "0000_00.py", "lines": [3, 6]},
+                "test_b": {"unit_id": "u.py::b", "file": "0000_01.py", "lines": [8, 11]},
+            }}), encoding="utf-8")
+        logs = root / "logs"
+        logs.mkdir()
+        if log is not None:
+            (logs / "row1.m.full.eval.log").write_text(log, encoding="utf-8")
+        res = root / "results"
+        res.mkdir()
+        if results is not None:
+            (res / "results_0.jsonl").write_text(
+                "".join(json.dumps(r) + "\n" for r in results), encoding="utf-8")
+        return root
+
+    def test_failed_test_maps_to_unit(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = self._setup(td, log=self.LOG)
+            data = map_failures.build(root / "merged_raw", root / "logs")
+            row = data["rows"]["row1"]
+            self.assertEqual(len(row["failures"]), 1)
+            f = row["failures"][0]
+            self.assertEqual(f["unit_id"], "u.py::a")
+            self.assertEqual(f["error_type"], "AssertionError")
+            self.assertEqual(f["classification"], "code_failure")
+            self.assertEqual(row["row_classification"], "code_failure")
+
+    def test_class_method_nodeid_maps(self):
+        log = self.LOG.replace("test_a", "TestA::test_m").replace(
+            "u.py::a", "u.py::a")
+        with tempfile.TemporaryDirectory() as td:
+            report = {"ok": True, "tests": {},
+                      "unit_source_map": {"TestA::test_m": {"unit_id": "u.py::a",
+                                                            "file": "f.py", "lines": [1, 4]}}}
+            root = self._setup(td, report=report, log=log)
+            data = map_failures.build(root / "merged_raw", root / "logs")
+            f = data["rows"]["row1"]["failures"][0]
+            self.assertEqual(f["unit_id"], "u.py::a")
+
+    def test_missing_log_is_no_log(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = self._setup(td, log=None)
+            data = map_failures.build(root / "merged_raw", root / "logs")
+            self.assertEqual(data["rows"]["row1"]["row_classification"], "no_log")
+
+    def test_parse_error_and_timeout_classes(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = self._setup(td, log="patch failed\nEvaluation failed\n")
+            data = map_failures.build(root / "merged_raw", root / "logs")
+            self.assertEqual(data["rows"]["row1"]["row_classification"], "parse_error")
+        with tempfile.TemporaryDirectory() as td:
+            root = self._setup(td, log=">>>>> Tests config full pred\nFAILED m.py::test_a\n"
+                                      "_____ test_a _____\nE   Timeout: >30s\n")
+            data = map_failures.build(root / "merged_raw", root / "logs")
+            self.assertEqual(data["rows"]["row1"]["failures"][0]["classification"],
+                             "timeout")
+
+    def test_unmapped_test_is_reported_not_dropped(self):
+        log = "Tests config full pred\nFAILED row1.m.full.eval.log::test_unknown - boom\n"
+        with tempfile.TemporaryDirectory() as td:
+            root = self._setup(td, log=log)
+            data = map_failures.build(root / "merged_raw", root / "logs")
+            row = data["rows"]["row1"]
+            self.assertEqual(len(row["failures"]), 0)
+            self.assertEqual(len(row["unmapped_tests"]), 1)
+            self.assertIsNone(row["unmapped_tests"][0]["unit_id"])
+
+    def test_results_jsonl_supplies_row_status(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = self._setup(td, log=self.LOG,
+                               results=[{"id": "row1", "status": "ok",
+                                         "error_bucket": "failed", "image": "img"}])
+            data = map_failures.build(root / "merged_raw", root / "logs",
+                                      results_dir=root / "results")
+            row = data["rows"]["row1"]
+            self.assertEqual(row["status"], "ok")
+            self.assertEqual(row["error_bucket"], "failed")
+            self.assertEqual(row["image"], "img")
 
 
 if __name__ == "__main__":

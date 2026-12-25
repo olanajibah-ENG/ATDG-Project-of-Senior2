@@ -598,6 +598,64 @@ def _hoist_futures(tree, merger):
     return changed
 
 
+UNIT_HEADER_LINE = re.compile(r"^#\s*unit:\s*(\S+)\s+\((.+)\)\s*$")
+
+
+def _unit_line_ranges(merged):
+    """-> ([(uid, label, start_line, end_line)], {uid: [start, end]}) from the
+    `# unit:` headers merge_arm emits (1-based, end inclusive)."""
+    lines = merged.splitlines()
+    heads = []
+    for i, line in enumerate(lines):
+        m = UNIT_HEADER_LINE.match(line)
+        if m and i > 0 and lines[i - 1].startswith("# ─"):
+            heads.append((i - 1, m.group(1), m.group(2)))   # start at the ─ separator
+    blocks, ranges = [], {}
+    for k, (start0, uid, label) in enumerate(heads):
+        end0 = heads[k + 1][0] if k + 1 < len(heads) else len(lines)
+        start, end = start0 + 1, end0                     # 1-based, end inclusive-ish
+        blocks.append((uid, label, start, end))
+        ranges[uid] = [start, end]
+    return blocks, ranges
+
+
+def _block_of(blocks, lineno):
+    for uid, label, start, end in blocks:
+        if start <= lineno <= end:
+            return uid, label
+    return None, None
+
+
+def _iter_defs(node, prefix=()):
+    """Top-level defs/classes plus methods of top-level classes, with qualified names."""
+    for child in getattr(node, "body", []):
+        if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            yield child, "::".join(prefix + (child.name,))
+        elif isinstance(child, ast.ClassDef):
+            yield child, "::".join(prefix + (child.name,))
+            yield from _iter_defs(child, prefix + (child.name,))
+
+
+def _source_map(merged_tree, merged, merger):
+    """final qualified name -> {unit_id, file, lines[, renamed_from]} for every
+    def/class that landed in merged_test.py (what pytest will collect)."""
+    blocks, unit_ranges = _unit_line_ranges(merged)
+    renamed = {new: (uid, old) for uid, m in merger.renames.items()
+               for old, new in m.items()}
+    out = {}
+    for node, qname in _iter_defs(merged_tree):
+        uid, label = _block_of(blocks, node.lineno)
+        if uid is None:
+            continue
+        entry = {"unit_id": uid, "file": label,
+                 "lines": [node.lineno, node.end_lineno or node.lineno]}
+        hit = renamed.get(node.name)
+        if hit and hit[0] == uid:
+            entry["renamed_from"] = hit[1]
+        out[qname] = entry
+    return out, unit_ranges
+
+
 def _test_names(tree):
     return [n.name for n in ast.walk(tree)
             if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))]
@@ -796,7 +854,8 @@ def merge_arm(row_dir, arm, out_root):
     }
 
     if not emitted:
-        report = dict(base, ok=empty_row, problems=problems or (["no mergeable units"] if not empty_row else []))
+        report = dict(base, ok=empty_row, unit_source_map={}, unit_line_ranges={},
+                      problems=problems or (["no mergeable units"] if not empty_row else []))
         (out / "merge_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
         return out
 
@@ -828,8 +887,15 @@ def merge_arm(row_dir, arm, out_root):
     warnings.extend(f"merged: {w}" for w in m_warnings)
     problems.extend(f"merged: {p}" for p in m_problems)
 
+    source_map, unit_ranges = {}, {}
+    if merged_tree is not None:
+        try:
+            source_map, unit_ranges = _source_map(merged_tree, merged, merger)
+        except Exception:
+            source_map, unit_ranges = {}, {}
+
     ok = parse_error is None and not m_problems and included > 0
-    report = dict(base, ok=ok)
+    report = dict(base, ok=ok, unit_source_map=source_map, unit_line_ranges=unit_ranges)
     (out / "merge_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     return out
 

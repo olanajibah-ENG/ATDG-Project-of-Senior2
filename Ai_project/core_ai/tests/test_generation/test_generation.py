@@ -83,6 +83,19 @@ def test_one_unit_per_pass_until_all_are_generated(repo, reader, records, attemp
     assert "def test_Student_enroll__unit_2():" in enroll["test_code"]
 
 
+def test_raw_only_job_completes_without_handing_over_to_sandbox(repo, reader, records, attempts, make_project):
+    make_project({"game.py": "game.py"})
+    job_id = start(repo, reader, levels=["unit"])
+    repo.update(job_id, {"lite_raw_only": True})
+    model = FakeModel()
+    run_to_end(job_id, repo, reader, records, attempts, model)
+
+    job = repo.get(job_id)
+    assert (job["status"], job["stage"]) == ("completed", "generated")
+    assert {r["status"] for r in records.list(job_id, level="unit")} == {"generated"}
+    assert len(model.calls) == 14                      # generate only: no repair requests
+
+
 def test_edge_stays_pending_and_no_integration_placeholders_are_created(repo, reader, records, attempts, make_project):
     make_project({"game.py": "game.py"})
     job_id = start(repo, reader)
