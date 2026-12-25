@@ -291,7 +291,8 @@ class Local:
         job = new_job(user_id=self.owner, project_id=project, version_number=selected.version_number,
                       levels=["unit"], paths=[], files=[dict(f, status="pending", analysis_requests=0,
                                                              requested_at=None, reason=None) for f in selected.files])
-        job.update(idempotency_key=key, lite_freeze=self.config, lite_plan_only=units is None,
+        job.update(idempotency_key=self.config["tag"] + ":" + key, lite_freeze=self.config,
+                   lite_plan_only=units is None,
                    lite_requirements=lite_requirements(row),
                    skip_snapshot=True, max_model_requests=self.config["limit"])
         if units is not None:

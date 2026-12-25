@@ -95,6 +95,16 @@ def _missing_module(cases, output):
     return match.group(1) if match else None
 
 
+def _import_error(case):
+    """"(unknown location)" means the import system found only a namespace package —
+    the environment cannot provide the module at all. That is never a test assertion
+    and never repairable; a wrong name inside a real package stays the test's fault."""
+    if case.get("outcome") not in ("failed", "error"):
+        return False
+    text = (case.get("message") or "") + (case.get("text") or "")
+    return "(unknown location)" in text
+
+
 def _base_name(name):
     return _PARAM_SUFFIX.sub("", name or "")
 
@@ -124,6 +134,14 @@ def verdict(output, expected_names, project_names):
         root = missing.split(".")[0]
         if root not in project_names and root not in _STDLIB:
             return Verdict(env, RunReason.MISSING_DEPENDENCY, missing, tests)
+        if missing == root:
+            # the project's own top-level package (or a stdlib name) is absent entirely:
+            # a broken environment, not something a repaired test file can fix
+            return Verdict(env, RunReason.IMPORT_FAILED, missing, tests)
+    bad_import = next((c for c in cases if _import_error(c)), None)
+    if bad_import is not None:
+        return Verdict(env, RunReason.IMPORT_FAILED,
+                       _short(bad_import.get("message") or bad_import.get("text") or output.output), tests)
     if output.exit_code == 2 or any(c["outcome"] == "error" and not c["classname"] for c in cases):
         first = next((c for c in cases if c["outcome"] == "error"), None)
         return Verdict(failed, RunReason.COLLECTION_ERROR,

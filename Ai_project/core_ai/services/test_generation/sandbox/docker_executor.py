@@ -216,6 +216,11 @@ class DockerSandboxExecutor(SandboxExecutor):
                        "du -sb /deps"]
             status, output = self._environment_command(command, {manifest: {"bind": "/manifests", "mode": "ro"},
                 volume: {"bind": "/deps", "mode": "rw"}}, request.timeout_s, install=True)
+            if status == 0 and getattr(request, "overlay", None):
+                try:
+                    self._fill({volume: "/deps"}, {"/deps": workspace.to_tar(request.overlay)})
+                except Exception as exc:
+                    status, output = 1, output + f"\n[overlay] {type(exc).__name__}: {exc}"
             keep = status == 0
             temporary = status == 124 or any(marker in output.lower() for marker in
                 ("retrying (retry(", "timed out", "temporary failure", "connection reset", "network is unreachable"))
