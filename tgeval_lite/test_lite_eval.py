@@ -3,6 +3,7 @@
 Run from the repository root:
     python -m unittest tgeval_lite.test_lite_eval -v
 """
+import ast
 import json
 import sys
 import tempfile
@@ -200,48 +201,245 @@ class HandoffPreGenerationTests(unittest.TestCase):
 
 
 class MergeUnitTests(unittest.TestCase):
-    def _row(self, td):
+    """Spec 02: manifest ordering, dedup/rename, per-unit + merged gates."""
+
+    def _row(self, td, units=None, raw=None, manifest=None, summary=None):
+        """units/raw: {unit_id: filename->text}? Simpler: {filename: text}.
+        manifest: chunk unit-id lists; summary: {unit_id: file}."""
         row = Path(td) / "results" / "row1"
-        (row / "units").mkdir(parents=True)
-        (row / "raw_units").mkdir()
-        (row / "units" / "0000_a.py").write_text(
-            "# unit: c.py::a\nimport os\n\ndef test_a1():\n    assert True\n", encoding="utf-8")
-        (row / "units" / "0000_b.py").write_text(
-            "# unit: c.py::b\ndef test_b1():\n    assert 1\n", encoding="utf-8")
-        (row / "raw_units" / "0000_a.py").write_text(
-            "prose\n```python\ndef test_ra():\n    assert True\n```\n", encoding="utf-8")
-        (row / "raw_units" / "0000_b.py").write_text("def broken(:\n", encoding="utf-8")
+        for arm, src in (("units", units or {}), ("raw_units", raw or {})):
+            if src:
+                d = row / arm
+                d.mkdir(parents=True, exist_ok=True)
+                for name, text in src.items():
+                    (d / name).write_text(text, encoding="utf-8")
+        row.mkdir(parents=True, exist_ok=True)
+        if manifest is not None:
+            (row / "chunk_manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        if summary is not None:
+            (row / "records_summary.json").write_text(json.dumps(summary), encoding="utf-8")
         return row
 
-    def test_ready_merges_all_units(self):
-        with tempfile.TemporaryDirectory() as td:
-            row = self._row(td)
-            out = merge_unit_tests.merge_arm(row, "ready", Path(td) / "results" / "merged_ready")
-            rep = json.loads((out / "merge_report.json").read_text())
-            self.assertTrue(rep["ok"])
-            self.assertEqual(rep["units"], 2)
-            self.assertEqual(rep["tests"]["test_a1"], "c.py::a")
-            import ast
-            ast.parse((out / "merged_test.py").read_text(encoding="utf-8"))
+    @staticmethod
+    def _manifest(*chunks):
+        return {"chunk_count": len(chunks), "unit_count": sum(len(c) for c in chunks),
+                "no_output_reason": None,
+                "chunks": [{"index": i, "units": c} for i, c in enumerate(chunks)]}
 
-    def test_raw_skips_unparsable_but_stays_ok(self):
+    def _merge(self, row, arm, td):
+        out = merge_unit_tests.merge_arm(row, arm, Path(td) / "results" / f"merged_{arm}")
+        return out, json.loads((out / "merge_report.json").read_text())
+
+    def test_ready_merges_all_units_in_manifest_order(self):
         with tempfile.TemporaryDirectory() as td:
-            row = self._row(td)
-            out = merge_unit_tests.merge_arm(row, "raw", Path(td) / "results" / "merged_raw")
-            rep = json.loads((out / "merge_report.json").read_text())
+            # filenames deliberately reverse manifest order
+            row = self._row(td,
+                units={"0001_01.py": "# unit: c.py::b\ndef test_b():\n    assert 1\n",
+                       "0000_00.py": "# unit: c.py::a\ndef test_a():\n    assert True\n"},
+                manifest=self._manifest(["c.py::a"], ["c.py::b"]),
+                summary=[{"unit_id": "c.py::a", "file": "0000_00.py"},
+                         {"unit_id": "c.py::b", "file": "0001_01.py"}])
+            out, rep = self._merge(row, "ready", td)
             self.assertTrue(rep["ok"])
-            self.assertEqual(rep["units"], 1)
+            self.assertEqual(rep["units_count"], 2)
+            merged = (out / "merged_test.py").read_text()
+            self.assertLess(merged.index("test_a"), merged.index("test_b"))
+
+    def test_duplicate_names_across_chunks_are_renamed(self):
+        with tempfile.TemporaryDirectory() as td:
+            row = self._row(td,
+                units={"0000_00.py": "# unit: c.py::a\ndef helper():\n    return 1\n\ndef test_a():\n    assert helper() == 1\n",
+                       "0000_01.py": "# unit: c.py::b\ndef helper():\n    return 2\n\ndef test_b():\n    assert helper() == 2\n"},
+                manifest=self._manifest(["c.py::a", "c.py::b"]))
+            out, rep = self._merge(row, "ready", td)
+            self.assertTrue(rep["ok"])
+            merged = (out / "merged_test.py").read_text()
+            self.assertIn("def helper__lite", merged)
+            self.assertIn("helper__lite", rep["renames"]["c.py::b"] and merged)
+            # second unit's references point at its own renamed helper
+            self.assertIn("assert helper__lite1() == 2", merged)
+            ast.parse(merged)
+
+    def test_identical_definitions_are_dropped(self):
+        with tempfile.TemporaryDirectory() as td:
+            dup = "def test_shared():\n    assert True\n"
+            row = self._row(td,
+                units={"0000_00.py": "# unit: c.py::a\n" + dup,
+                       "0000_01.py": "# unit: c.py::b\n" + dup + "\ndef test_b():\n    assert 1\n"},
+                manifest=self._manifest(["c.py::a", "c.py::b"]))
+            out, rep = self._merge(row, "ready", td)
+            self.assertTrue(rep["ok"])
+            merged = (out / "merged_test.py").read_text()
+            self.assertEqual(merged.count("def test_shared"), 1)
+            self.assertGreaterEqual(rep["units_deduped"], 1)
+
+    def test_import_conflict_uses_alias(self):
+        with tempfile.TemporaryDirectory() as td:
+            # both units bind `np` to different modules -> second gets an alias
+            row = self._row(td,
+                units={"0000_00.py": "# unit: c.py::a\nimport numpy as np\n\ndef test_a():\n    assert np\n",
+                       "0000_01.py": "# unit: c.py::b\nimport pandas as np\n\ndef test_b():\n    assert np\n"},
+                manifest=self._manifest(["c.py::a"], ["c.py::b"]))
+            out, rep = self._merge(row, "ready", td)
+            self.assertTrue(rep["ok"])
+            merged = (out / "merged_test.py").read_text()
+            self.assertIn("import pandas as np__lite1", merged)
+            self.assertIn("assert np__lite1", merged)
+            self.assertIn("assert np\n", merged)  # first unit untouched
+
+    def test_identical_imports_are_deduplicated(self):
+        with tempfile.TemporaryDirectory() as td:
+            row = self._row(td,
+                units={"0000_00.py": "# unit: c.py::a\nimport os\n\ndef test_a():\n    assert os.sep\n",
+                       "0000_01.py": "# unit: c.py::b\nimport os\n\ndef test_b():\n    assert os.sep\n"},
+                manifest=self._manifest(["c.py::a", "c.py::b"]))
+            out, rep = self._merge(row, "ready", td)
+            merged = (out / "merged_test.py").read_text()
+            self.assertEqual(merged.count("import os"), 1)
+            self.assertTrue(rep["ok"])
+
+    def test_dotted_import_collision_uses_import_dunder(self):
+        with tempfile.TemporaryDirectory() as td:
+            # `a` is bound to a non-package object first, then a dotted import
+            # of package `a.b` would clobber it -> __import__ rewrite expected
+            row = self._row(td,
+                units={"0000_00.py": "# unit: c.py::a\na = 42\n\ndef test_a():\n    assert a == 42\n",
+                       "0000_01.py": "# unit: c.py::b\nimport a.b\n\ndef test_b():\n    assert a.b\n"},
+                manifest=self._manifest(["c.py::a"], ["c.py::b"]))
+            out, rep = self._merge(row, "ready", td)
+            merged = (out / "merged_test.py").read_text()
+            self.assertIn("__import__('a.b')", merged)
+            ast.parse(merged)
+
+    def test_renamed_fixture_updates_same_unit_params(self):
+        with tempfile.TemporaryDirectory() as td:
+            fx = ("import pytest\n\n@pytest.fixture\ndef data():\n    return %s\n\n"
+                  "def test_%s(data):\n    assert data == %s\n")
+            row = self._row(td,
+                units={"0000_00.py": "# unit: c.py::a\n" + fx % ("1", "a", "1"),
+                       "0000_01.py": "# unit: c.py::b\n" + fx % ("2", "b", "2")},
+                manifest=self._manifest(["c.py::a", "c.py::b"]))
+            out, rep = self._merge(row, "ready", td)
+            self.assertTrue(rep["ok"])
+            merged = (out / "merged_test.py").read_text()
+            self.assertIn("def data__lite1():", merged)
+            self.assertIn("def test_b(data__lite1):", merged)
+            self.assertIn("def test_a(data):", merged)  # first unit untouched
+
+    def test_syntax_error_unit_is_excluded_row_survives(self):
+        with tempfile.TemporaryDirectory() as td:
+            row = self._row(td,
+                units={"0000_00.py": "# unit: c.py::a\ndef broken(:\n",
+                       "0000_01.py": "# unit: c.py::b\ndef test_b():\n    assert True\n"},
+                manifest=self._manifest(["c.py::a", "c.py::b"]))
+            out, rep = self._merge(row, "ready", td)
+            self.assertTrue(rep["ok"])
+            self.assertEqual(rep["units_included"], 1)
+            self.assertEqual(rep["units_excluded"], 1)
+            self.assertEqual(rep["units_count"], 2)
             self.assertTrue(any("syntax error" in p for p in rep["problems"]))
 
-    def test_ready_fails_on_duplicate_names(self):
+    def test_missing_unit_is_excluded(self):
         with tempfile.TemporaryDirectory() as td:
-            row = self._row(td)
-            (row / "units" / "0000_c.py").write_text(
-                "# unit: c.py::c\ndef test_a1():\n    assert False\n", encoding="utf-8")
-            out = merge_unit_tests.merge_arm(row, "ready", Path(td) / "results" / "merged_ready")
-            rep = json.loads((out / "merge_report.json").read_text())
-            self.assertFalse(rep["ok"])
-            self.assertTrue(any("duplicate" in p for p in rep["problems"]))
+            row = self._row(td,
+                units={"0000_00.py": "# unit: c.py::a\ndef test_a():\n    assert True\n"},
+                manifest=self._manifest(["c.py::a", "c.py::gone"]))
+            out, rep = self._merge(row, "ready", td)
+            self.assertTrue(rep["ok"])
+            self.assertEqual(rep["units_excluded"], 1)
+            self.assertTrue(any("missing unit output" in p for p in rep["problems"]))
+
+    def test_empty_row_reports_ok_without_merged_file(self):
+        with tempfile.TemporaryDirectory() as td:
+            row = self._row(td, units={},
+                manifest={"chunk_count": 0, "unit_count": 0,
+                          "no_output_reason": "no_eligible_units", "chunks": []})
+            out, rep = self._merge(row, "ready", td)
+            self.assertTrue(rep["ok"])
+            self.assertTrue(rep["empty"])
+            self.assertFalse((out / "merged_test.py").exists())
+
+    def test_future_imports_hoisted(self):
+        with tempfile.TemporaryDirectory() as td:
+            row = self._row(td,
+                units={"0000_00.py": "# unit: c.py::a\nfrom __future__ import annotations\n\ndef test_a() -> int:\n    return 1\n",
+                       "0000_01.py": "# unit: c.py::b\nimport os\n\ndef test_b():\n    assert os.sep\n"},
+                manifest=self._manifest(["c.py::a", "c.py::b"]))
+            out, rep = self._merge(row, "ready", td)
+            merged = (out / "merged_test.py").read_text()
+            self.assertTrue(rep["ok"])
+            self.assertLess(merged.index("from __future__"), merged.index("import os"))
+            self.assertEqual(merged.count("from __future__"), 1)
+
+    def test_determinism(self):
+        with tempfile.TemporaryDirectory() as td:
+            units = {f"0000_{i:02d}.py": f"# unit: c.py::u{i}\ndef test_{i}():\n    assert {i}\n"
+                     for i in range(4)}
+            units["0000_02.py"] += "def helper():\n    return 1\n"
+            units["0000_03.py"] += "def helper():\n    return 2\n\ndef test_uses():\n    assert helper() == 2\n"
+            manifest = self._manifest([f"c.py::u{i}" for i in range(4)])
+            row1 = self._row(Path(td) / "a", units=dict(units), manifest=manifest)
+            row2 = self._row(Path(td) / "b", units=dict(units), manifest=manifest)
+            o1, _ = self._merge(row1, "ready", Path(td) / "a")
+            o2, _ = self._merge(row2, "ready", Path(td) / "b")
+            self.assertEqual((o1 / "merged_test.py").read_bytes(),
+                             (o2 / "merged_test.py").read_bytes())
+
+    def test_raw_arm_reads_raw_units_and_strips_fences(self):
+        with tempfile.TemporaryDirectory() as td:
+            row = self._row(td,
+                raw={"0000_00.py": "here is the test\n```python\ndef test_ra():\n    assert True\n```\n",
+                     "0000_01.py": "def broken(:\n"},
+                manifest=self._manifest(["c.py::a", "c.py::b"]))
+            out, rep = self._merge(row, "raw", td)
+            self.assertTrue(rep["ok"])
+            self.assertEqual(rep["units_included"], 1)
+            self.assertIn("def test_ra", (out / "merged_test.py").read_text())
+
+    def test_merged_raw_passes_verify_and_make_predictions(self):
+        """End-to-end: merge -> handoff.pack -> verify --arm raw -> export -> predictions."""
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            td = Path(td)
+            row = self._row(td,
+                raw={"0000_00.py": "```python\ndef test_ra():\n    assert True\n```\n"},
+                manifest=self._manifest(["c.py::a"]))
+            results = td / "results"
+            merge_unit_tests.merge_arm(row, "raw", results / "merged_raw")
+
+            batch = td / "batch"
+            (batch / "row1").mkdir(parents=True)
+            (batch / "batch.json").write_text(json.dumps({"files": [{"dir": "row1"}]}))
+            (batch / "row1" / "meta.json").write_text(json.dumps({
+                "id": "row1", "instance_id": "row1", "repo": "r/r", "version": "1.0",
+                "image": "img", "base_commit": "b", "code_file": "c.py",
+            }))
+            expected = {"unit_prompt": "unit-v5", "eval_tag": "tag"}
+            (td / "expected.json").write_text(json.dumps(expected))
+            root, _, _ = handoff.pack(results, batch, td / "out", "lbl", expected,
+                                      oversize_ids=[], allow_chunked_oversize=True)
+            problems = handoff.verify(root, expected, [], allow_chunked_oversize=True, arm="raw")
+            self.assertEqual(problems, [])
+
+            exported = td / "exported"
+            n = handoff.export_arm(root, "raw", exported)
+            self.assertEqual(n, 1)
+            self.assertTrue((exported / "row1" / "merged_test.py").exists())
+
+            pq = td / "data.parquet"
+            import pandas as pd
+            pd.DataFrame([{
+                "id": "row1", "instance_id": "row1", "repo": "r/r", "version": "1.0",
+                "base_commit": "b", "patch": "p", "test_patch": "tp", "test_file": "t.py",
+                "code_file": "c.py", "preds_context": {"k": "v"}, "baseline_covs": {"c": 1},
+                "code_src": "s", "test_src": "g",
+            }]).to_parquet(pq)
+            eval_in = td / "eval_in"
+            with mock.patch.object(sys, "argv", ["make_predictions", "--parquet", str(pq),
+                    "--merged-root", str(exported), "--model", "m", "--arm", "raw",
+                    "--out-dir", str(eval_in)]):
+                make_predictions.main()
+            pred = json.loads((eval_in / "predictions.jsonl").read_text().splitlines()[0])
+            self.assertIn("def test_ra", pred["preds"]["full"][0])
 
 
 if __name__ == "__main__":
