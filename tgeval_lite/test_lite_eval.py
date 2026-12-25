@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import handoff
 import lite_common
+import merge_unit_tests
 import make_batch
 import make_predictions
 import record_eval_result
@@ -196,6 +197,51 @@ class HandoffPreGenerationTests(unittest.TestCase):
                                       oversize_ids=["row1"], allow_chunked_oversize=True)
             problems = handoff.verify(root, expected, ["row1"], allow_chunked_oversize=True, arm="gold")
             self.assertTrue(any("oversize" in p for p in problems))
+
+
+class MergeUnitTests(unittest.TestCase):
+    def _row(self, td):
+        row = Path(td) / "results" / "row1"
+        (row / "units").mkdir(parents=True)
+        (row / "raw_units").mkdir()
+        (row / "units" / "0000_a.py").write_text(
+            "# unit: c.py::a\nimport os\n\ndef test_a1():\n    assert True\n", encoding="utf-8")
+        (row / "units" / "0000_b.py").write_text(
+            "# unit: c.py::b\ndef test_b1():\n    assert 1\n", encoding="utf-8")
+        (row / "raw_units" / "0000_a.py").write_text(
+            "prose\n```python\ndef test_ra():\n    assert True\n```\n", encoding="utf-8")
+        (row / "raw_units" / "0000_b.py").write_text("def broken(:\n", encoding="utf-8")
+        return row
+
+    def test_ready_merges_all_units(self):
+        with tempfile.TemporaryDirectory() as td:
+            row = self._row(td)
+            out = merge_unit_tests.merge_arm(row, "ready", Path(td) / "results" / "merged_ready")
+            rep = json.loads((out / "merge_report.json").read_text())
+            self.assertTrue(rep["ok"])
+            self.assertEqual(rep["units"], 2)
+            self.assertEqual(rep["tests"]["test_a1"], "c.py::a")
+            import ast
+            ast.parse((out / "merged_test.py").read_text(encoding="utf-8"))
+
+    def test_raw_skips_unparsable_but_stays_ok(self):
+        with tempfile.TemporaryDirectory() as td:
+            row = self._row(td)
+            out = merge_unit_tests.merge_arm(row, "raw", Path(td) / "results" / "merged_raw")
+            rep = json.loads((out / "merge_report.json").read_text())
+            self.assertTrue(rep["ok"])
+            self.assertEqual(rep["units"], 1)
+            self.assertTrue(any("syntax error" in p for p in rep["problems"]))
+
+    def test_ready_fails_on_duplicate_names(self):
+        with tempfile.TemporaryDirectory() as td:
+            row = self._row(td)
+            (row / "units" / "0000_c.py").write_text(
+                "# unit: c.py::c\ndef test_a1():\n    assert False\n", encoding="utf-8")
+            out = merge_unit_tests.merge_arm(row, "ready", Path(td) / "results" / "merged_ready")
+            rep = json.loads((out / "merge_report.json").read_text())
+            self.assertFalse(rep["ok"])
+            self.assertTrue(any("duplicate" in p for p in rep["problems"]))
 
 
 if __name__ == "__main__":
