@@ -1,0 +1,9 @@
+{
+  "id": "sympy__sympy-20442-43",
+  "instance_id": "sympy__sympy-20442",
+  "repo": "sympy/sympy",
+  "version": "1.8",
+  "image": "kdjain/swe-bench-sympy_sympy-testbed:1.8",
+  "base_commit": "1abbc0ac3e552cb184317194e5d5c5b9dd8fb640",
+  "code_file": "sympy/physics/units/util.py"
+}

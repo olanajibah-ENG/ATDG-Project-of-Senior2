@@ -1,0 +1,9 @@
+{
+  "id": "sympy__sympy-18621-185",
+  "instance_id": "sympy__sympy-18621",
+  "repo": "sympy/sympy",
+  "version": "1.6",
+  "image": "kdjain/swe-bench-sympy_sympy-testbed:1.6",
+  "base_commit": "b17ef6effe278d5b861d65896cc53442a6370d8f",
+  "code_file": "sympy/matrices/expressions/blockmatrix.py"
+}
