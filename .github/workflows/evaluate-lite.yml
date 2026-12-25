@@ -167,7 +167,7 @@ jobs:
           else
             echo "::warning::could not pull $IMAGE: its rows are recorded as no_log"
           fi
-          python tgeval_lite/record_eval_result.py --harness harness --predictions "eval/in/by_image/$IDX.jsonl" \
+          python tgeval_lite/record_eval_result.py --predictions "eval/in/by_image/$IDX.jsonl" \
             --logs eval/logs --model "${{ inputs.model_label }}" --arm "${{ inputs.arm }}" --image "$IMAGE" \
             --out "eval/results/results_$IDX.jsonl"
           docker rmi -f "$IMAGE" || true
