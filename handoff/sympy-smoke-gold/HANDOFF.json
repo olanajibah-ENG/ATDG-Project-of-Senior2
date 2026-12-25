@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "label": "sympy-smoke-gold",
+  "created_at": "2026-12-25T11:26:36+00:00",
+  "expected": {
+    "unit_prompt": "unit-v5",
+    "eval_tag": "tgeval-lite-unit-v5-r1"
+  },
+  "oversize_policy": "chunked_allowed",
+  "oversize_excluded": [],
+  "chunked_oversize_ids": [],
+  "rows": [
+    {
+      "dir": "sympy__sympy-22005-21",
+      "id": "sympy__sympy-22005-21",
+      "instance_id": "sympy__sympy-22005",
+      "image": "kdjain/swe-bench-sympy_sympy-testbed:1.9",
+      "version": "1.9",
+      "is_oversize": false,
+      "chunk_count": 1,
+      "no_output_reason": null,
+      "arms": []
+    },
+    {
+      "dir": "sympy__sympy-20442-43",
+      "id": "sympy__sympy-20442-43",
+      "instance_id": "sympy__sympy-20442",
+      "image": "kdjain/swe-bench-sympy_sympy-testbed:1.8",
+      "version": "1.8",
+      "is_oversize": false,
+      "chunk_count": 1,
+      "no_output_reason": null,
+      "arms": []
+    },
+    {
+      "dir": "sympy__sympy-18621-185",
+      "id": "sympy__sympy-18621-185",
+      "instance_id": "sympy__sympy-18621",
+      "image": "kdjain/swe-bench-sympy_sympy-testbed:1.6",
+      "version": "1.6",
+      "is_oversize": false,
+      "chunk_count": 7,
+      "no_output_reason": null,
+      "arms": []
+    }
+  ]
+}

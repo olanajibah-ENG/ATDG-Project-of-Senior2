@@ -1,0 +1,9 @@
+{
+  "id": "sympy__sympy-22005-21",
+  "instance_id": "sympy__sympy-22005",
+  "repo": "sympy/sympy",
+  "version": "1.9",
+  "image": "kdjain/swe-bench-sympy_sympy-testbed:1.9",
+  "base_commit": "2c83657ff1c62fc2761b639469fdac7f7561a72a",
+  "code_file": "sympy/solvers/polysys.py"
+}

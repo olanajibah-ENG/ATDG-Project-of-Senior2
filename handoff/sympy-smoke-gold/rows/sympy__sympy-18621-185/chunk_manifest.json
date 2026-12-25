@@ -1,0 +1,75 @@
+{
+  "chunk_count": 7,
+  "unit_count": 33,
+  "no_output_reason": null,
+  "chunks": [
+    {
+      "index": 0,
+      "units": [
+        "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.__new__",
+        "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.shape",
+        "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.blockshape",
+        "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.blocks",
+        "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.rowblocksizes"
+      ]
+    },
+    {
+      "index": 1,
+      "units": [
+        "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.colblocksizes",
+        "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.structurally_equal",
+        "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.as_real_imag",
+        "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.transpose",
+        "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.is_Identity"
+      ]
+    },
+    {
+      "index": 2,
+      "units": [
+        "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.is_structurally_symmetric",
+        "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.equals",
+        "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.__new__",
+        "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.diag",
+        "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.blocks"
+      ]
+    },
+    {
+      "index": 3,
+      "units": [
+        "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.shape",
+        "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.blockshape",
+        "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.rowblocksizes",
+        "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.colblocksizes",
+        "sympy/matrices/expressions/blockmatrix.py::block_collapse"
+      ]
+    },
+    {
+      "index": 4,
+      "units": [
+        "sympy/matrices/expressions/blockmatrix.py::bc_unpack",
+        "sympy/matrices/expressions/blockmatrix.py::bc_matadd",
+        "sympy/matrices/expressions/blockmatrix.py::bc_block_plus_ident",
+        "sympy/matrices/expressions/blockmatrix.py::bc_dist",
+        "sympy/matrices/expressions/blockmatrix.py::bc_matmul"
+      ]
+    },
+    {
+      "index": 5,
+      "units": [
+        "sympy/matrices/expressions/blockmatrix.py::bc_transpose",
+        "sympy/matrices/expressions/blockmatrix.py::bc_inverse",
+        "sympy/matrices/expressions/blockmatrix.py::blockinverse_1x1",
+        "sympy/matrices/expressions/blockmatrix.py::blockinverse_2x2",
+        "sympy/matrices/expressions/blockmatrix.py::deblock"
+      ]
+    },
+    {
+      "index": 6,
+      "units": [
+        "sympy/matrices/expressions/blockmatrix.py::reblock_2x2",
+        "sympy/matrices/expressions/blockmatrix.py::bounds",
+        "sympy/matrices/expressions/blockmatrix.py::blockcut"
+      ]
+    }
+  ]
+}
