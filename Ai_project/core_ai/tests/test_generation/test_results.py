@@ -116,6 +116,28 @@ def test_other_collection_error():
     assert "cannot import name" in v.detail
 
 
+def test_namespace_package_import_is_environment_not_the_tests_fault():
+    # "(unknown location)" = the import system found only a namespace package: the
+    # environment cannot provide the module at all (seen in the lite smoke run)
+    text = junit_collection_error("ImportError: cannot import name 'Add' from 'sympy' (unknown location)")
+    v = results.verdict(out(exit_code=2, junit_text=text), NAMES, {"sympy"})
+    assert (v.status, v.reason) == ("environment_error", "import_failed")
+
+
+def test_missing_project_package_itself_is_environment():
+    text = junit_collection_error("ModuleNotFoundError: No module named 'demo'")
+    v = results.verdict(out(exit_code=2, junit_text=text), NAMES, PROJECT)
+    assert (v.status, v.reason) == ("environment_error", "import_failed")
+
+
+def test_namespace_import_inside_a_test_is_environment_too():
+    text = junit([(NAMES[0], "error",
+                   "ImportError: cannot import name 'm' from 'sympy.physics.units' (unknown location)",
+                   "tests.generated.unit.t")])
+    v = results.verdict(out(exit_code=1, junit_text=text), NAMES, {"sympy"})
+    assert (v.status, v.reason) == ("environment_error", "import_failed")
+
+
 @pytest.mark.parametrize("exit_code, text", [(5, junit([])), (0, junit([]))])
 def test_nothing_collected_is_no_tests(exit_code, text):
     v = results.verdict(out(exit_code=exit_code, junit_text=text), NAMES, PROJECT)

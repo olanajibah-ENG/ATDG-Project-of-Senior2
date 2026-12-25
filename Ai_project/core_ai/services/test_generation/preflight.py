@@ -58,6 +58,26 @@ def required_imports(files):
     return dependencies
 
 
+def _lite_overlay(files):
+    """Single-file lite uploads must shadow the installed release: strip the repo-layout
+    prefix (src/, lib/) so the file lands at its import path inside /deps."""
+    overlay = {}
+    for path, content in files.items():
+        rel = path
+        for prefix in ("src/", "lib/"):
+            if rel.startswith(prefix):
+                rel = rel[len(prefix):]
+                break
+        overlay[rel] = content
+    return overlay or None
+
+
+def _content_digest(content):
+    if isinstance(content, str):
+        content = content.encode()
+    return hashlib.sha256(content).hexdigest()
+
+
 def run_preflight_pass(job_id, *, jobs, records, envs, executor, reader, adapter):
     job = jobs.get(job_id)
     files = version_files(reader, job)
@@ -68,13 +88,21 @@ def run_preflight_pass(job_id, *, jobs, records, envs, executor, reader, adapter
     except (ValueError, configparser.Error) as exc:
         text, warnings = None, [str(exc)]
         state["failure"] = ("install_failed", str(exc))
+    lite_reqs = (job.get("lite_requirements") or "").strip()
+    overlay = None
+    if lite_reqs:
+        text = (text + "\n" if text else "") + lite_reqs
+        overlay = _lite_overlay(files)
     state["warnings"] = warnings
     volume = None
     outcome = "skipped"
     if text:
         manifests = {p: hashlib.sha256(v).hexdigest() for p, v in files.items()
                      if PurePosixPath(p).suffix in {".toml", ".cfg", ".txt"}}
-        key = hashlib.sha256(json.dumps([settings.TESTGEN_SANDBOX_IMAGE, manifests], sort_keys=True).encode()).hexdigest()
+        key_material = [settings.TESTGEN_SANDBOX_IMAGE, manifests, lite_reqs or None]
+        if overlay:
+            key_material.append(sorted((p, _content_digest(c)) for p, c in overlay.items()))
+        key = hashlib.sha256(json.dumps(key_material, sort_keys=True).encode()).hexdigest()
         state["env_key"] = key
         cached = envs.get(key)
         age = (datetime.utcnow() - cached["updated_at"]).total_seconds() if cached else 0
@@ -91,7 +119,8 @@ def run_preflight_pass(job_id, *, jobs, records, envs, executor, reader, adapter
                     or not envs.claim(key, owner, cached)):
                 return PassResult(done=False, countdown=10)
             state["install_tries"] += 1
-            result = executor.install(InstallRequest(key, text, settings.TESTGEN_INSTALL_TIMEOUT_SECONDS))
+            result = executor.install(InstallRequest(key, text, settings.TESTGEN_INSTALL_TIMEOUT_SECONDS,
+                                                      overlay=overlay))
             if result.ok:
                 outcome = "installed"
                 volume = result.volume

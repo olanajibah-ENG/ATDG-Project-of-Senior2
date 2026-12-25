@@ -54,7 +54,9 @@ def row_metrics(row, res, arm):
         "tests_passed": 0, "tests_total": 0, "units_all": 0, "units_any": 0, "units": 0,
     }
     merge = row["root"] / arm / "merge_report.json"
-    unit_of = json.loads(merge.read_text(encoding="utf-8")).get("tests", {}) if merge.exists() else {}
+    merge_rep = json.loads(merge.read_text(encoding="utf-8")) if merge.exists() else {}
+    unit_of = merge_rep.get("tests", {})
+    out["units_excluded"] = merge_rep.get("units_excluded", 0)
     if arm != "gold" and arm not in row["arms"]:
         out["bucket"] = "no_output"
         out["units"] = 0
@@ -201,6 +203,14 @@ def compute(rows, results, arm, weights=None, reps=2000, seed=20261221):
         "note": "Lite sources are correct by construction: every suspected_code_bug is a false accusation",
     }
     res["not_scored"] = sorted(i for i, p in per.items() if p["bucket"] in ("no_output", "no_log", "parse_error", "no_full_section"))
+    res["excluded_units"] = {
+        "count": sum(p["units_excluded"] for p in per.values()),
+        "rows": sum(1 for p in per.values() if p["units_excluded"]),
+        "note": ("Units dropped by the Spec-02 merge gate (unparseable or "
+                 "pyflakes-failing). Excluding broken raw units can inflate "
+                 "all_pass relative to the paper; report this count next to "
+                 "any_pass/all_pass when comparing arms."),
+    }
     return res
 
 

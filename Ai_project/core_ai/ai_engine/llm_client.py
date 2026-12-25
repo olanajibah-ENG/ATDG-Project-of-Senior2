@@ -49,6 +49,9 @@ class LLMClient:
     RATE_BLOCK_DEFAULT = 120       # seconds a model rests after a 429
     RATE_BLOCK_MAX = 300           # never rest a model longer than this
     MISSING_BLOCK = 3600           # seconds to skip a model that returned 404
+    RATE_LIMIT_RETRIES = 3         # inline waits for a per-minute 429 on a single-model sweep
+    RATE_LIMIT_WAIT_MAX = 90       # never sleep longer than this inside one call
+    REASONING_MAX_TOKENS = 1500    # cap hidden reasoning so it cannot eat max_tokens
 
     # ------------------------------------------------------------------
     # Models (order = priority). Verify slugs on openrouter.ai/models (Free).
@@ -146,6 +149,13 @@ class LLMClient:
             value = LLMClient.RATE_BLOCK_DEFAULT
         return max(10, min(value, LLMClient.RATE_BLOCK_MAX))
 
+    @staticmethod
+    def _is_daily_limit(response) -> bool:
+        """OpenRouter's free-model daily cap is a 429 like the per-minute one; only the body
+        tells them apart ("free-models-per-day" and friends)."""
+        text = (response.text or "").lower()
+        return any(k in text for k in ("per-day", "per_day", "daily", "free-models"))
+
     # ------------------------------------------------------------------
     # Main call
     # ------------------------------------------------------------------
@@ -213,6 +223,7 @@ class LLMClient:
         max_tokens: int = 4000,
         strict_model: bool = False,
         messages: list | None = None,
+        _rate_retries: int = 0,
     ) -> tuple:
         """One request, swept over the model list. → (text, model, usage dict)."""
         api_key = getattr(settings, "OPENROUTER_API_KEY", None)
@@ -250,6 +261,9 @@ class LLMClient:
                     "messages": messages,
                     "max_tokens": max_tokens,
                     "temperature": temperature,
+                    # reasoning models (e.g. nemotron) would otherwise spend the whole
+                    # completion budget thinking; non-reasoning models ignore this
+                    "reasoning": {"max_tokens": LLMClient.REASONING_MAX_TOKENS},
                 }
                 logger.info(f"[LLM] round={round_no + 1} model={current_model}")
 
@@ -283,10 +297,29 @@ class LLMClient:
                     _report_attempt(current_model, started, "provider_error")
 
                 if resp.status_code == 429:
+                    body = resp.text[:300]
+                    if LLMClient._is_daily_limit(resp):
+                        # the free-model daily cap: no amount of waiting inside this call
+                        # helps, so surface it as quota exhaustion (job -> blocked_quota)
+                        raise QuotaExceeded(
+                            f"Provider daily request limit on {current_model}: {body}")
                     wait = LLMClient._retry_after(resp)
-                    LLMClient._block_model(current_model, wait)
-                    last_error = f"429 on {current_model}: {resp.text[:300]}"
+                    last_error = f"429 on {current_model}: {body}"
                     logger.warning(f"[LLM] {last_error}")
+                    if len(candidates) == 1 and _rate_retries < LLMClient.RATE_LIMIT_RETRIES:
+                        # single-model sweep (evaluation): there is no fallback model, so
+                        # wait out the per-minute window and retry the same model inline
+                        pause = min(wait, LLMClient.RATE_LIMIT_WAIT_MAX)
+                        logger.warning(
+                            f"[LLM] {current_model} rate-limited; retrying in {pause}s "
+                            f"({_rate_retries + 1}/{LLMClient.RATE_LIMIT_RETRIES})")
+                        time.sleep(pause)
+                        return LLMClient._sweep(
+                            system_prompt, user_prompt, force_request=True, model=model,
+                            temperature=temperature, max_tokens=max_tokens,
+                            strict_model=strict_model, messages=messages,
+                            _rate_retries=_rate_retries + 1)
+                    LLMClient._block_model(current_model, wait)
                     time.sleep(1)
                     continue            # -> next model
 
@@ -331,7 +364,13 @@ class LLMClient:
                     logger.warning(f"[LLM] {last_error}")
                     continue
 
-                logger.info(f"[LLM] Success with {current_model}")
+                provider = resp.headers.get("X-Provider-Name") or (
+                    data.get("provider") if isinstance(data, dict) else None)
+                generation = resp.headers.get("X-Generation-Id")
+                logger.info(
+                    f"[LLM] Success with {current_model}"
+                    + (f" provider={provider}" if provider else "")
+                    + (f" generation={generation}" if generation else ""))
                 _report_attempt(current_model, started, "ok", usage)
                 return content, current_model, usage if isinstance(usage, dict) else {}
 

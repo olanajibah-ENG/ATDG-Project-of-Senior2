@@ -265,6 +265,10 @@ def verify(path, expected=None, oversize_ids=(), tar_sha256=None, allow_chunked_
                 rep = json.loads((root / "rows" / tag / merged_arm / "merge_report.json").read_text(encoding="utf-8"))
                 if not rep.get("ok"):
                     problems.append(f"{tag}/{merged_arm}: merge gate had failed: {rep.get('problems')}")
+                if ("units_count" in rep and chunk_file.exists()
+                        and rep["units_count"] != mapping.get("unit_count")):
+                    problems.append(f"{tag}/{merged_arm}: units_count {rep['units_count']} "
+                                    f"!= manifest {mapping.get('unit_count')}")
         return problems
     finally:
         if tmp:

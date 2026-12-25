@@ -11,7 +11,7 @@ from .llm_facade import DispatchPending, GatewayUnavailable, ModelUnavailable, Q
 from .prompts import repair as prompt
 from .records import max_repair_attempts
 from .runner import PassResult
-from .statuses import Actor, JobStage, RecordStatus, RepairReason, StopReason
+from .statuses import Actor, JobStage, JobStatus, RecordStatus, RepairReason, StopReason
 from .strategies import STRATEGIES, active_level
 from .validation import repair_guards, validator
 from .validation.contract_metrics import contract_metrics
@@ -62,6 +62,9 @@ def run_repair_pass(job_id, *, jobs, records, attempts, llm, reader, strategy=No
     context = strategy.build_context(unit, _analyses_for(unit, job, reader), adapter)
     history = record.get("attempts") or []
     generated = next((a for a in attempts.list(job_id) if history and a["attempt_id"] == history[0]["attempt_id"]), {})
+    if job.get("lite_previous") and history and not generated:
+        generated = next((a for a in attempts.list(job["lite_previous"])
+                          if a["attempt_id"] == history[0]["attempt_id"]), {})
     original = record.get("test_code") or generated.get("answer_text") or ""
     failure = dict(record, **(record.get("run_result") or {}))
     failure["test_code"] = original
@@ -99,10 +102,16 @@ def run_repair_pass(job_id, *, jobs, records, attempts, llm, reader, strategy=No
         jobs.update(job_id, {"stage": JobStage.SANDBOX_RUN})
         return PassResult(done=True, handover=True)
     except ModelUnavailable:
+        if "lite_units" in job:
+            jobs.update(job_id, {"status": JobStatus.FAILED, "error": {"code": "model_unavailable"}})
+            return PassResult(done=True)
         return exhaust_all(job_id, jobs, records, level)
     except QuotaExceeded as exc:
         return block_for_quota(job, jobs, records, exc)
     except GatewayUnavailable:
+        if "lite_units" in job:
+            jobs.update(job_id, {"status": JobStatus.FAILED, "error": {"code": "gateway_unavailable"}})
+            return PassResult(done=True)
         return _close_after_environment_error(job_id, jobs, records, level)
     answer = strategy.parse_repair_answer(result.text)
     used = int(record.get("attempts_used") or 0) + 1

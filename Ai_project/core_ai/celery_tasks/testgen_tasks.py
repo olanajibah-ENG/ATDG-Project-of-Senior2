@@ -83,6 +83,11 @@ def advance_job(job_id):
     if job is None or job.get("status") in JobStatus.FINAL or job.get("cancel_requested_at"):
         return {"job_id": job_id, "done": True}
 
+    if "lite_freeze" in job:
+        from evaluation.testgeneval.run_batch import freeze
+        if job["lite_freeze"] != freeze():
+            repo.update(job_id, {"status": JobStatus.FAILED, "error": {"code": "freeze_mismatch"}})
+            return {"job_id": job_id, "done": True}
     if job.get("stage") in (JobStage.GENERATING, JobStage.REPAIRING):
         facade = LLMFacade(
             default_client(owner_id=job["user_id"]), get_attempt_repo(),
@@ -107,7 +112,7 @@ def advance_job(job_id):
         result = run_pass(
             job_id, repo, get_reader(), _request_analysis, datetime.utcnow(),
             max_wait_seconds=settings.TESTGEN_GATE_MAX_WAIT_SECONDS,
-            then_generate=True, record_repo=get_record_repo(),
+            then_generate=not job.get("lite_plan_only"), record_repo=get_record_repo(),
         )
         if (repo.get(job_id) or {}).get("stage") == JobStage.PREFLIGHT:
             sandbox_pass.delay(job_id)

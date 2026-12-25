@@ -34,6 +34,7 @@ class InstallRequest:
     env_key: str
     requirements_text: str
     timeout_s: int
+    overlay: object = None               # {path under /deps: bytes} copied over the install
 
 
 @dataclass

@@ -24,7 +24,9 @@ def unit_ids(row):
     tree = p.parse_source_code(row["code_src"])
     analysis = {"class_diagram_data": p.generate_class_diagram_data(tree, p.extract_features(tree))}
     units, _ = python_adapter.list_units(row["code_file"], analysis)
-    return [u["id"] for u in units]
+    # The runner dedups unit ids (dict.fromkeys in Local.poll) before chunking;
+    # duplicate definitions in one file collapse to a single work item.
+    return list(dict.fromkeys(u["id"] for u in units))
 
 
 def manifest_for(row, config):
