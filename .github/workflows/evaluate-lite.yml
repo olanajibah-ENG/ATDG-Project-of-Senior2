@@ -1,0 +1,246 @@
+name: evaluate-lite
+
+# Spec 04/05 - evaluates a HAND-OFF bundle (generated and merged elsewhere) inside the official TestGenEval images.
+# No LLM call happens here: this workflow holds no LLM key and needs none.
+# One docker image at a time (pull, run its rows, record, delete); every image group uploads its own artifact the moment it ends.
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: "Where the hand-off bundle lives"
+        type: choice
+        options: [branch, release]
+        default: branch
+      ref:
+        description: "branch name (bundle at handoff/<label>/ on that branch) or release tag (asset <label>.tar.gz and .sha256)"
+        required: true
+        default: "handoff"
+      label:
+        description: "Bundle label, e.g. sympy_sympy-b0"
+        required: true
+      arm:
+        description: "raw = first raw model answers (paper-comparable), ready = tests the system itself accepted, gold = the dataset's own reference tests (run this FIRST on the smoke rows)"
+        type: choice
+        options: [raw, ready, gold]
+        default: raw
+      model_label:
+        description: "Arm label used in the log names (letters, digits, dashes)"
+        required: true
+        default: "atdg-unit-v5-raw"
+      expected_prompt:
+        description: "Generation prompt the bundle must carry"
+        required: true
+        default: "unit-v5"
+      expected_eval_tag:
+        description: "Eval tag the bundle must carry"
+        required: true
+      allow_chunked_oversize:
+        description: "Allow oversize rows (>30 units) if they were chunked and verified"
+        type: boolean
+        default: true
+      skip_mutation:
+        description: "Skip mutation testing (up to one hour per file); keep true for the first runs"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+env:
+  HARNESS_COMMIT: 67ea3ff37643b3078413d6e4fadaae00ce8d9e5d    # facebookresearch/testgeneval, the commit the scripts were checked against
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      matrix: ${{ steps.groups.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/checkout@v4
+        if: ${{ inputs.source == 'branch' }}
+        with:
+          ref: ${{ inputs.ref }}
+          path: handoff_src
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Dependencies
+        run: pip install pandas pyarrow
+
+      - name: Get the bundle from a release
+        if: ${{ inputs.source == 'release' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dl
+          gh release download "${{ inputs.ref }}" --repo "${{ github.repository }}" \
+            --pattern "${{ inputs.label }}.tar.gz" --pattern "${{ inputs.label }}.tar.gz.sha256" --dir dl
+          cd dl && sha256sum -c "${{ inputs.label }}.tar.gz.sha256"
+          tar -xzf "${{ inputs.label }}.tar.gz" && cd ..
+          mkdir -p handoff_src/handoff && mv "dl/${{ inputs.label }}" "handoff_src/handoff/${{ inputs.label }}"
+
+      - name: Verify the bundle (hashes, schema, version as text, merge gate, prompt and tag, chunked oversize policy)
+        run: |
+          python - <<'PY'
+          import json
+          json.dump({"unit_prompt": "${{ inputs.expected_prompt }}", "eval_tag": "${{ inputs.expected_eval_tag }}"}, open("expected_config.json", "w"))
+          PY
+          STRICT_FLAG=""
+          if [ "${{ inputs.allow_chunked_oversize }}" != "true" ]; then
+            STRICT_FLAG="--strict-exclude-oversize"
+          fi
+          python tgeval_lite/handoff.py verify "handoff_src/handoff/${{ inputs.label }}" \
+            --expected expected_config.json --batches tgeval_lite/batches_lite.json \
+            --arm "${{ inputs.arm }}" $STRICT_FLAG
+
+      - name: Build tasks.json, predictions.jsonl and the per-image groups
+        id: groups
+        run: |
+          python tgeval_lite/handoff.py export-arm "handoff_src/handoff/${{ inputs.label }}" --arm "${{ inputs.arm }}" --out merged --parquet tgeval_lite/data/test-lite.parquet
+          python tgeval_lite/make_predictions.py --parquet tgeval_lite/data/test-lite.parquet \
+            --merged-root merged --model "${{ inputs.model_label }}" --arm "${{ inputs.arm }}" --out-dir eval/in
+          python tgeval_lite/split_predictions.py --predictions eval/in/predictions.jsonl --merged-root merged --out eval/in/by_image
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          g = json.load(open("eval/in/by_image/images.json"))
+          print("matrix=" + json.dumps(g))
+          PY
+          cp -r "handoff_src/handoff/${{ inputs.label }}" eval/handoff
+
+      - name: Keep the plan for the next jobs
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-input
+          path: eval/
+          retention-days: 30
+
+  evaluate:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    strategy:
+      fail-fast: false
+      max-parallel: 1                   # one image on disk at a time (the runner has about 14 GB)
+      matrix:
+        group: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+          sudo docker image prune --all --force
+          df -h /
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Dependencies (the harness imports datasets and python-dotenv, and calls the docker CLI)
+        run: pip install pandas pyarrow datasets python-dotenv tqdm
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: eval-input
+          path: eval
+
+      - name: Harness at the pinned commit
+        run: |
+          git clone https://github.com/facebookresearch/testgeneval.git harness
+          git -C harness checkout "$HARNESS_COMMIT"
+          echo "SWEBENCH_DOCKER_FORK_DIR=$PWD/harness" > harness/.env
+
+      - name: Pull the image, run its rows, record the result, delete the image
+        run: |
+          IMAGE="${{ matrix.group.image }}"
+          IDX="${{ matrix.group.index }}"
+          MUT=""; if [ "${{ inputs.skip_mutation }}" = "true" ]; then MUT="--skip_mutation"; fi
+          mkdir -p eval/logs eval/results
+          if docker pull "$IMAGE"; then
+            (cd harness && python run_evaluation.py --predictions_path "../eval/in/by_image/$IDX.jsonl" \
+               --swe_bench_tasks ../eval/in/tasks.json --namespace kdjain --log_dir ../eval/logs \
+               --timeout 900 --num_processes 1 $MUT) || echo "::warning::the harness returned an error for $IMAGE"
+          else
+            echo "::warning::could not pull $IMAGE: its rows are recorded as no_log"
+          fi
+          python tgeval_lite/record_eval_result.py --harness harness --predictions "eval/in/by_image/$IDX.jsonl" \
+            --logs eval/logs --model "${{ inputs.model_label }}" --arm "${{ inputs.arm }}" --image "$IMAGE" \
+            --out "eval/results/results_$IDX.jsonl"
+          docker rmi -f "$IMAGE" || true
+          docker system prune -f > /dev/null || true
+          df -h / | tail -1
+
+      - name: Upload this image group now (survives a failure of later groups)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-group-${{ matrix.group.index }}
+          path: |
+            eval/results
+            eval/logs
+          retention-days: 60
+          if-no-files-found: warn
+
+  report:
+    needs: [plan, evaluate]
+    if: ${{ always() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Dependencies
+        run: pip install pandas pyarrow datasets python-dotenv tqdm
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: eval-input
+          path: eval
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: eval-group-*
+          path: groups
+          merge-multiple: false
+
+      - name: Metrics (population = every row of the bundle)
+        run: |
+          mkdir -p report
+          cat groups/*/results/results_*.jsonl > report/results.jsonl 2>/dev/null || touch report/results.jsonl
+          python tgeval_lite/compute_metrics.py --handoff eval/handoff --results report/results.jsonl \
+            --model "${{ inputs.model_label }}" --arm "${{ inputs.arm }}" --out report/metrics.json
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          m = json.load(open("report/metrics.json"))
+          print(f"### {m['rows']} rows, arm {m['arm']}")
+          for k in ("any_pass", "all_pass", "coverage"):
+              print(f"- {k}: {m[k]['mean']} (95% CI {m[k]['ci95']})")
+          print(f"- test pass rate: {m['test_pass_rate']['value']} | unit all-pass: {m['unit_all_pass']['value']}")
+          if m.get("planned_units_coverage", {}).get("mean") is not None:
+              print(f"- planned_units_coverage (AST): {m['planned_units_coverage']['mean']} ({m['planned_units_coverage']['rows_scored']} rows)")
+          print(f"- false accusations: {m['false_accusations']['records']} of {m['false_accusations']['of']} records")
+          print(f"- not scored (no output, no log): {len(m['not_scored'])} | error buckets: {m['error_buckets']}")
+          PY
+
+      - name: Official report of the harness (generate_report.py)
+        run: |
+          git clone https://github.com/facebookresearch/testgeneval.git harness
+          git -C harness checkout "$HARNESS_COMMIT"
+          mkdir -p all_logs && cp groups/*/logs/* all_logs/ 2>/dev/null || true
+          (cd harness && python generate_report.py --predictions_path ../eval/in/predictions.jsonl --log_dir ../all_logs \
+             --swe_bench_tasks ../eval/in/tasks.json --output_dir ../report) || echo "::warning::official report failed"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-report-${{ github.run_id }}
+          path: report/
+          retention-days: 90
