@@ -1,0 +1,324 @@
+{
+  "info": {
+    "name": "F6 Scenario Mode",
+    "description": "Feature 6 (Frontend UI Testing) Spec 07 Scenario mode acceptance collection. Covers scenario run creation (flat spec-kit shape + legacy configuration), steps[] results, secrets via ${secret:NAME}, allow_submit enforcement, mode-field matrix 400s, artifact downloads, and smoke regression. Requires a UPM-issued Bearer JWT and a project_id the user owns.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://127.0.0.1:8000" },
+    { "key": "project_id", "value": "" },
+    { "key": "run_id", "value": "" },
+    { "key": "artifact_id", "value": "" },
+    { "key": "token", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "01 - Create scenario run (login flow + secret)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 202', () => pm.response.to.have.status(202));",
+              "const body = pm.response.json();",
+              "pm.test('run_id present', () => pm.expect(body.run_id).to.match(/^fr_/));",
+              "pm.test('mode is scenario', () => pm.expect(body.mode).to.eql('scenario'));",
+              "pm.collectionVariables.set('run_id', body.run_id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/analysis/tests/projects/{{project_id}}/frontend-runs",
+          "host": ["{{base_url}}"],
+          "path": ["api", "analysis", "tests", "projects", "{{project_id}}", "frontend-runs"]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_url\": \"https://the-internet.herokuapp.com/login\",\n  \"mode\": \"scenario\",\n  \"ownership_confirmed\": true,\n  \"viewports\": [\"desktop\"],\n  \"allow_submit\": true,\n  \"secrets\": { \"LOGIN_PW\": \"SuperSecretPassword!\" },\n  \"steps\": [\n    { \"action\": \"goto\", \"url\": \"/login\" },\n    { \"action\": \"fill\", \"target\": { \"label\": \"Username\" }, \"value\": \"tomsmith\" },\n    { \"action\": \"fill\", \"target\": { \"label\": \"Password\" }, \"value\": \"${secret:LOGIN_PW}\" },\n    { \"action\": \"click\", \"target\": { \"role\": \"button\", \"name\": \"Login\" } },\n    { \"action\": \"expect_url\", \"contains\": \"/secure\" },\n    { \"action\": \"expect_text\", \"text\": \"Welcome\", \"contains\": true },\n    { \"action\": \"screenshot\", \"name\": \"logged-in\" }\n  ]\n}"
+        }
+      }
+    },
+    {
+      "name": "02 - Get scenario run (poll until terminal)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('terminal status', () => pm.expect(['completed','completed_with_issues','failed','environment_error','cancelled']).to.include(body.status));",
+              "pm.test('steps array present', () => pm.expect(body.steps).to.be.an('array'));",
+              "pm.test('every step has status', () => body.steps.forEach(s => pm.expect(s.status).to.be.oneOf(['passed','failed','skipped'])));",
+              "pm.test('secret never in response', () => pm.expect(JSON.stringify(body)).to.not.include('SuperSecretPassword'));",
+              "if (body.artifacts && body.artifacts.length) {",
+              "  pm.collectionVariables.set('artifact_id', body.artifacts[0].id);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": {
+          "raw": "{{base_url}}/api/analysis/tests/projects/{{project_id}}/frontend-runs/{{run_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "analysis", "tests", "projects", "{{project_id}}", "frontend-runs", "{{run_id}}"]
+        }
+      }
+    },
+    {
+      "name": "03 - Download artifact (trace/screenshot/result)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 200', () => pm.response.to.have.status(200));",
+              "pm.test('nosniff header', () => pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": {
+          "raw": "{{base_url}}/api/analysis/tests/projects/{{project_id}}/frontend-runs/{{run_id}}/artifacts/{{artifact_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "analysis", "tests", "projects", "{{project_id}}", "frontend-runs", "{{run_id}}", "artifacts", "{{artifact_id}}"]
+        }
+      }
+    },
+    {
+      "name": "04 - Scenario: failing expect_url -> completed_with_issues",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 202', () => pm.response.to.have.status(202));",
+              "pm.collectionVariables.set('run_id', pm.response.json().run_id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/analysis/tests/projects/{{project_id}}/frontend-runs",
+          "host": ["{{base_url}}"],
+          "path": ["api", "analysis", "tests", "projects", "{{project_id}}", "frontend-runs"]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_url\": \"https://the-internet.herokuapp.com/login\",\n  \"mode\": \"scenario\",\n  \"ownership_confirmed\": true,\n  \"viewports\": [\"desktop\"],\n  \"steps\": [\n    { \"action\": \"goto\", \"url\": \"/login\" },\n    { \"action\": \"expect_url\", \"equals\": \"https://the-internet.herokuapp.com/wrong-page\" }\n  ]\n}"
+        }
+      }
+    },
+    {
+      "name": "05 - Scenario: allow_submit=false blocks submit",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 202', () => pm.response.to.have.status(202));",
+              "pm.collectionVariables.set('run_id', pm.response.json().run_id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/analysis/tests/projects/{{project_id}}/frontend-runs",
+          "host": ["{{base_url}}"],
+          "path": ["api", "analysis", "tests", "projects", "{{project_id}}", "frontend-runs"]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_url\": \"https://the-internet.herokuapp.com/login\",\n  \"mode\": \"scenario\",\n  \"ownership_confirmed\": true,\n  \"viewports\": [\"desktop\"],\n  \"allow_submit\": false,\n  \"secrets\": { \"LOGIN_PW\": \"SuperSecretPassword!\" },\n  \"steps\": [\n    { \"action\": \"goto\", \"url\": \"/login\" },\n    { \"action\": \"fill\", \"target\": { \"label\": \"Username\" }, \"value\": \"tomsmith\" },\n    { \"action\": \"fill\", \"target\": { \"label\": \"Password\" }, \"value\": \"${secret:LOGIN_PW}\" },\n    { \"action\": \"click\", \"target\": { \"role\": \"button\", \"name\": \"Login\" } }\n  ]\n}"
+        }
+      }
+    },
+    {
+      "name": "06 - 400: scenario requires ownership_confirmed",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 400', () => pm.response.to.have.status(400));",
+              "pm.test('validation_error', () => pm.expect(pm.response.json().error.code).to.eql('validation_error'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/analysis/tests/projects/{{project_id}}/frontend-runs",
+          "host": ["{{base_url}}"],
+          "path": ["api", "analysis", "tests", "projects", "{{project_id}}", "frontend-runs"]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_url\": \"https://example.com\",\n  \"mode\": \"scenario\",\n  \"steps\": [ { \"action\": \"goto\", \"url\": \"/\" } ]\n}"
+        }
+      }
+    },
+    {
+      "name": "07 - 400: unknown action (evaluate rejected)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 400', () => pm.response.to.have.status(400));",
+              "pm.test('validation_error', () => pm.expect(pm.response.json().error.code).to.eql('validation_error'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/analysis/tests/projects/{{project_id}}/frontend-runs",
+          "host": ["{{base_url}}"],
+          "path": ["api", "analysis", "tests", "projects", "{{project_id}}", "frontend-runs"]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_url\": \"https://example.com\",\n  \"mode\": \"scenario\",\n  \"ownership_confirmed\": true,\n  \"steps\": [ { \"action\": \"evaluate\", \"script\": \"alert(1)\" } ]\n}"
+        }
+      }
+    },
+    {
+      "name": "08 - 400: undefined secret reference",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 400', () => pm.response.to.have.status(400));",
+              "pm.test('validation_error', () => pm.expect(pm.response.json().error.code).to.eql('validation_error'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/analysis/tests/projects/{{project_id}}/frontend-runs",
+          "host": ["{{base_url}}"],
+          "path": ["api", "analysis", "tests", "projects", "{{project_id}}", "frontend-runs"]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_url\": \"https://example.com\",\n  \"mode\": \"scenario\",\n  \"ownership_confirmed\": true,\n  \"secrets\": { \"A\": \"x\" },\n  \"steps\": [ { \"action\": \"fill\", \"target\": { \"css\": \"#p\" }, \"value\": \"${secret:B}\" } ]\n}"
+        }
+      }
+    },
+    {
+      "name": "09 - 400: smoke request with scenario field",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 400', () => pm.response.to.have.status(400));",
+              "pm.test('validation_error', () => pm.expect(pm.response.json().error.code).to.eql('validation_error'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/analysis/tests/projects/{{project_id}}/frontend-runs",
+          "host": ["{{base_url}}"],
+          "path": ["api", "analysis", "tests", "projects", "{{project_id}}", "frontend-runs"]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_url\": \"https://example.com\",\n  \"steps\": [ { \"action\": \"goto\", \"url\": \"/\" } ]\n}"
+        }
+      }
+    },
+    {
+      "name": "10 - Smoke regression (legacy configuration shape)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 202', () => pm.response.to.have.status(202));",
+              "const body = pm.response.json();",
+              "pm.test('mode is smoke', () => pm.expect(body.mode).to.eql('smoke'));",
+              "pm.collectionVariables.set('run_id', body.run_id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/analysis/tests/projects/{{project_id}}/frontend-runs",
+          "host": ["{{base_url}}"],
+          "path": ["api", "analysis", "tests", "projects", "{{project_id}}", "frontend-runs"]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_url\": \"https://example.com\",\n  \"configuration\": { \"crawl_depth\": 0, \"max_pages\": 1 }\n}"
+        }
+      }
+    }
+  ]
+}

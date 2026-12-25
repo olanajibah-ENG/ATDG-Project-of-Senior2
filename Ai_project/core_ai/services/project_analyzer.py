@@ -48,7 +48,7 @@ class ProjectAnalyzer:
         dependency_graph_data = self._processor.generate_dependency_graph_data(ast_structure, features) 
 
         return {
-            "ast_structure": ast_structure,
+            "ast_structure": self._processor.ast_for_storage(ast_structure),
             "features_extracted": features,
             "dependency_graph": dependency_graph_data,
             "semantic_analysis_output": semantic_analysis_output,

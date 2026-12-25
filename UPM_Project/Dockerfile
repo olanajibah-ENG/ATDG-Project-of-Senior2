@@ -10,15 +10,14 @@ WORKDIR /app
 RUN echo "Acquire::http::Timeout \"10\";" > /etc/apt/apt.conf.d/99timeout && \
     echo "Acquire::Retries \"5\";" >> /etc/apt/apt.conf.d/99timeout
 
-RUN apt-get update -qq && \
-    apt-get install -y --no-install-recommends -qq \
-        gcc \
-        default-libmysqlclient-dev \
-        pkg-config \
-        bash \
-        libssl-dev \
-        libffi-dev \
-    && apt-get clean && \
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends gcc && \
+    apt-get install -y --no-install-recommends default-libmysqlclient-dev && \
+    apt-get install -y --no-install-recommends pkg-config && \
+    apt-get install -y --no-install-recommends bash && \
+    apt-get install -y --no-install-recommends libssl-dev && \
+    apt-get install -y --no-install-recommends libffi-dev && \
+    apt-get clean && \
     rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
 
 COPY requirements.txt /app/

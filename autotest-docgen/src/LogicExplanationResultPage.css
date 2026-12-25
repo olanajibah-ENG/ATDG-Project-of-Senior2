@@ -284,45 +284,30 @@
 }
 
 /* Dark mode support */
-@media (prefers-color-scheme: dark) {
-  .logic-result-card {
+/* was @media (prefers-color-scheme: dark): now follows the app theme (html.dark) */html.dark .logic-result-card {
     background: var(--card-bg-dark, #1f2937);
     border-color: var(--border-color-dark, #374151);
-  }
-
-  .explanation-content {
+  }html.dark .explanation-content {
     color: var(--text-color, #f9fafb);
-  }
-
-  .explanation-content p {
+  }html.dark .explanation-content p {
     background: rgba(99, 102, 241, 0.05);
-  }
-
-  .code-preview {
+  }html.dark .code-preview {
     background: #1a202c;
     border-color: #2d3748;
-  }
-
-  .code-preview pre {
+  }html.dark .code-preview pre {
     background: #1a202c;
     color: #e2e8f0;
-  }
-
-  .metadata-item {
+  }html.dark .metadata-item {
     background: rgba(99, 102, 241, 0.05);
     border-color: rgba(99, 102, 241, 0.2);
-  }
-
-  .btn-secondary {
+  }html.dark .btn-secondary {
     background: var(--card-bg-dark, #1f2937);
     color: var(--text-color, #f9fafb);
     border-color: var(--border-color-dark, #374151);
-  }
-
-  .btn-secondary:hover {
+  }html.dark .btn-secondary:hover {
     background: var(--hover-bg-dark, #374151);
   }
-}
+
 
 /* Print styles */
 @media print {
@@ -497,48 +482,31 @@
 }
 
 /* Dark mode support for structured explanation */
-@media (prefers-color-scheme: dark) {
-  .logic-explanation-structured .explanation-content {
+/* was @media (prefers-color-scheme: dark): now follows the app theme (html.dark) */html.dark .logic-explanation-structured .explanation-content {
     color: var(--text-color, #f9fafb);
-  }
-
-  .logic-explanation-structured .explanation-content p {
+  }html.dark .logic-explanation-structured .explanation-content p {
     background: rgba(99, 102, 241, 0.05);
-  }
-
-  .logic-explanation-structured strong {
+  }html.dark .logic-explanation-structured strong {
     color: var(--text-color, #f9fafb);
-  }
-
-  .high-level-content p:first-child {
+  }html.dark .high-level-content p:first-child {
     color: var(--text-color, #f9fafb);
     border-bottom-color: rgba(99, 102, 241, 0.2);
-  }
-
-  .low-level-content p {
+  }html.dark .low-level-content p {
     color: var(--text-color, #f9fafb);
     background: linear-gradient(135deg, rgba(34, 197, 94, 0.15), rgba(59, 130, 246, 0.15));
     border-color: rgba(34, 197, 94, 0.3);
-  }
-
-  .verification-points,
-  .improvement-suggestions,
-  .summary-section,
-  .code-structure-analysis,
-  .oop-concepts,
-  .implementation-details {
+  }html.dark .verification-points,
+html.dark .improvement-suggestions,
+html.dark .summary-section,
+html.dark .code-structure-analysis,
+html.dark .oop-concepts,
+html.dark .implementation-details {
     background: rgba(99, 102, 241, 0.05);
-  }
-
-  .verification-points {
+  }html.dark .verification-points {
     background: linear-gradient(135deg, rgba(34, 197, 94, 0.1), rgba(99, 102, 241, 0.05));
-  }
-
-  .improvement-suggestions {
+  }html.dark .improvement-suggestions {
     background: linear-gradient(135deg, rgba(245, 158, 11, 0.1), rgba(99, 102, 241, 0.05));
-  }
-
-  .summary-section {
+  }html.dark .summary-section {
     background: linear-gradient(135deg, rgba(99, 102, 241, 0.12), rgba(139, 92, 246, 0.08));
   }
-}
+

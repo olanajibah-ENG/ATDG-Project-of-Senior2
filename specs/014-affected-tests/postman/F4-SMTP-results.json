@@ -1,0 +1,10 @@
+{
+  "acceptance": 201,
+  "replay": 200,
+  "delivery_status": "sent",
+  "send_attempts": 1,
+  "notification_email_sent": true,
+  "smtp_auth_status": 235,
+  "recipient_confirmed_received": true,
+  "paid_llm_used": false
+}

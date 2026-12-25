@@ -1,0 +1,524 @@
+{
+  "newman_exit_code": 0,
+  "stats": {
+    "iterations": {
+      "total": 1,
+      "pending": 0,
+      "failed": 0
+    },
+    "items": {
+      "total": 32,
+      "pending": 0,
+      "failed": 0
+    },
+    "scripts": {
+      "total": 33,
+      "pending": 0,
+      "failed": 0
+    },
+    "prerequests": {
+      "total": 32,
+      "pending": 0,
+      "failed": 0
+    },
+    "requests": {
+      "total": 32,
+      "pending": 0,
+      "failed": 0
+    },
+    "tests": {
+      "total": 32,
+      "pending": 0,
+      "failed": 0
+    },
+    "assertions": {
+      "total": 56,
+      "pending": 0,
+      "failed": 0
+    },
+    "testScripts": {
+      "total": 32,
+      "pending": 0,
+      "failed": 0
+    },
+    "prerequestScripts": {
+      "total": 1,
+      "pending": 0,
+      "failed": 0
+    }
+  },
+  "requests": [
+    {
+      "name": "01 Owner reads signed, enabled binding",
+      "http_status": 200,
+      "assertions": [
+        {
+          "name": "HTTP 200",
+          "passed": true,
+          "error": null
+        },
+        {
+          "name": "Enabled and verified, secret hidden",
+          "passed": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "02 Nonmember cannot read binding",
+      "http_status": 403,
+      "assertions": [
+        {
+          "name": "HTTP 403",
+          "passed": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "03 Anonymous binding rejected",
+      "http_status": 401,
+      "assertions": [
+        {
+          "name": "HTTP 401",
+          "passed": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "04 Invalid webhook signature rejected",
+      "http_status": 401,
+      "assertions": [
+        {
+          "name": "HTTP 401",
+          "passed": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "05 Exact signed webhook replay is deduplicated",
+      "http_status": 200,
+      "assertions": [
+        {
+          "name": "HTTP 200",
+          "passed": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "06 Owner lists exactly two affected runs",
+      "http_status": 200,
+      "assertions": [
+        {
+          "name": "HTTP 200",
+          "passed": true,
+          "error": null
+        },
+        {
+          "name": "Two fixture runs",
+          "passed": true,
+          "error": null
+        },
+        {
+          "name": "Completed run is published",
+          "passed": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "07 Completed run detail and 100% measured coverage",
+      "http_status": 200,
+      "assertions": [
+        {
+          "name": "HTTP 200",
+          "passed": true,
+          "error": null
+        },
+        {
+          "name": "Official snapshot and coverage",
+          "passed": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "08 Partial run has no official snapshot",
+      "http_status": 200,
+      "assertions": [
+        {
+          "name": "HTTP 200",
+          "passed": true,
+          "error": null
+        },
+        {
+          "name": "No eligible snapshot",
+          "passed": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "09 Nonmember cannot read runs",
+      "http_status": 403,
+      "assertions": [
+        {
+          "name": "HTTP 403",
+          "passed": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "10 No JWT cannot read run",
+      "http_status": 401,
+      "assertions": [
+        {
+          "name": "HTTP 401",
+          "passed": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "11 Unknown run returns 404",
+      "http_status": 404,
+      "assertions": [
+        {
+          "name": "HTTP 404",
+          "passed": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "12 Impact stored for pinned head",
+      "http_status": 200,
+      "assertions": [
+        {
+          "name": "HTTP 200",
+          "passed": true,
+          "error": null
+        },
+        {
+          "name": "Impact linked to run",
+          "passed": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "13 Invalid impact SHA rejected",
+      "http_status": 400,
+      "assertions": [
+        {
+          "name": "HTTP 400",
+          "passed": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "14 History availability and affected provenance",
+      "http_status": 200,
+      "assertions": [
+        {
+          "name": "HTTP 200",
+          "passed": true,
+          "error": null
+        },
+        {
+          "name": "Published point visible and available",
+          "passed": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "15 Snapshot detail with covered file",
+      "http_status": 200,
+      "assertions": [
+        {
+          "name": "HTTP 200",
+          "passed": true,
+          "error": null
+        },
+        {
+          "name": "Snapshot commit matches pinned head",
+          "passed": true,
+          "error": null
+        },
+        {
+          "name": "Snapshot overall coverage is 100%",
+          "passed": true,
+          "error": null
+        },
+        {
+          "name": "Snapshot includes covered module.py",
+          "passed": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "16 Compare snapshot to itself",
+      "http_status": 200,
+      "assertions": [
+        {
+          "name": "HTTP 200",
+          "passed": true,
+          "error": null
+        },
+        {
+          "name": "No spurious coverage regression",
+          "passed": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "17 Missing compare input rejected",
+      "http_status": 400,
+      "assertions": [
+        {
+          "name": "HTTP 400",
+          "passed": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "18 Service reads pinned code version",
+      "http_status": 200,
+      "assertions": [
+        {
+          "name": "HTTP 200",
+          "passed": true,
+          "error": null
+        },
+        {
+          "name": "Immutable source and analysis ready",
+          "passed": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "19 Source rejects unauthorized service",
+      "http_status": 403,
+      "assertions": [
+        {
+          "name": "HTTP 403",
+          "passed": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "20 Source conflict rejects rewritten SHA",
+      "http_status": 409,
+      "assertions": [
+        {
+          "name": "HTTP 409",
+          "passed": true,
+          "error": null
+        },
+        {
+          "name": "Error code source_conflict",
+          "passed": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "21 Handoff without service key rejected",
+      "http_status": 403,
+      "assertions": [
+        {
+          "name": "HTTP 403",
+          "passed": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "22 Invalid authenticated handoff rejected",
+      "http_status": 400,
+      "assertions": [
+        {
+          "name": "HTTP 400",
+          "passed": true,
+          "error": null
+        },
+        {
+          "name": "Error code invalid_request",
+          "passed": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "23 Authoritative manifest lists committed snapshot",
+      "http_status": 200,
+      "assertions": [
+        {
+          "name": "HTTP 200",
+          "passed": true,
+          "error": null
+        },
+        {
+          "name": "One eligible manifest",
+          "passed": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "24 Control rejects anonymous manifest",
+      "http_status": 401,
+      "assertions": [
+        {
+          "name": "HTTP 401",
+          "passed": true,
+          "error": null
+        },
+        {
+          "name": "Error code invalid_service_credentials",
+          "passed": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "25 Control rejects malformed claim",
+      "http_status": 400,
+      "assertions": [
+        {
+          "name": "HTTP 400",
+          "passed": true,
+          "error": null
+        },
+        {
+          "name": "Error code invalid_request",
+          "passed": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "26 Control rejects malformed commit",
+      "http_status": 400,
+      "assertions": [
+        {
+          "name": "HTTP 400",
+          "passed": true,
+          "error": null
+        },
+        {
+          "name": "Error code invalid_request",
+          "passed": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "27 Control rejects unauthorized commit",
+      "http_status": 401,
+      "assertions": [
+        {
+          "name": "HTTP 401",
+          "passed": true,
+          "error": null
+        },
+        {
+          "name": "Error code invalid_service_credentials",
+          "passed": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "28 Notification unauthorized rejected",
+      "http_status": 401,
+      "assertions": [
+        {
+          "name": "HTTP 401",
+          "passed": true,
+          "error": null
+        },
+        {
+          "name": "Error code invalid_service_credentials",
+          "passed": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "29 Notification durable acceptance",
+      "http_status": 201,
+      "assertions": [
+        {
+          "name": "HTTP 201",
+          "passed": true,
+          "error": null
+        },
+        {
+          "name": "Receipt created",
+          "passed": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "30 Notification exact replay returns same receipt",
+      "http_status": 200,
+      "assertions": [
+        {
+          "name": "HTTP 200",
+          "passed": true,
+          "error": null
+        },
+        {
+          "name": "Same receipt",
+          "passed": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "31 Notification conflicting replay rejected",
+      "http_status": 409,
+      "assertions": [
+        {
+          "name": "HTTP 409",
+          "passed": true,
+          "error": null
+        },
+        {
+          "name": "Error code notification_conflict",
+          "passed": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "32 Verify no duplicate run after replay",
+      "http_status": 200,
+      "assertions": [
+        {
+          "name": "HTTP 200",
+          "passed": true,
+          "error": null
+        },
+        {
+          "name": "Still two runs",
+          "passed": true,
+          "error": null
+        }
+      ]
+    }
+  ]
+}

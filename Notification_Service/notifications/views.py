@@ -8,7 +8,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny
 from django.utils import timezone
-from .models import Notification, QUOTA_THRESHOLD
+from .models import Notification, QUOTA_THRESHOLD, F4_AFFECTED_SUMMARY
 from .quota_alerts import create_quota_alert, visible_notifications
 from .tasks import (
     send_project_notification_task,
@@ -123,7 +123,10 @@ def create_documentation_notification(request):
 @api_view(['POST'])
 @permission_classes([AllowAny])
 def create_custom_notification(request):
-    if str(request.data.get("notification_type", "")).upper() == QUOTA_THRESHOLD:
+    notification_type = str(request.data.get("notification_type", "")).upper()
+    if notification_type == F4_AFFECTED_SUMMARY:
+        return Response({"code": "invalid_service_credentials"}, status=status.HTTP_403_FORBIDDEN)
+    if notification_type == QUOTA_THRESHOLD:
         return create_quota_alert(request)
     try:
         notification = Notification.objects.create(
@@ -408,7 +411,7 @@ class NotificationResendView(APIView):
     permission_classes = [AllowAny]
     
     def post(self, request, notification_id):
-        obj = visible_notifications(request).exclude(notification_type=QUOTA_THRESHOLD).filter(id=notification_id).first()
+        obj = visible_notifications(request).exclude(notification_type__in=(QUOTA_THRESHOLD, F4_AFFECTED_SUMMARY)).filter(id=notification_id).first()
         if not obj:
             return Response({'error': 'not found'}, status=status.HTTP_404_NOT_FOUND)
         

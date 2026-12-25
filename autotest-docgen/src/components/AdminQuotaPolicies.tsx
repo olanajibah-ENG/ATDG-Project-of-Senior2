@@ -15,9 +15,19 @@ const limitKeys = Object.keys(fields) as (keyof QuotaLimits)[];
 const formatNumber = new Intl.NumberFormat('en');
 const formatLimit = (limit: QuotaNumber | null) =>
   limit === null ? 'Unlimited' : formatNumber.format(typeof limit === 'string' ? BigInt(limit) : limit);
-const scopeLabel = (policy: Pick<QuotaPolicy, 'scope_type' | 'scope_value'>) =>
+// The back end refuses a max_requests above its QUOTA_MAX_REQUESTS (50 by default) and its message is shown under the
+// field. If VITE_QUOTA_MAX_REQUESTS is set (to the same value as the back end), the form also checks it before sending.
+const REQUEST_CAP = Number(import.meta.env.VITE_QUOTA_MAX_REQUESTS) || null;
+
+/** Users the admin page already knows, so a policy can show "User · 7 (alice)" and the form can suggest ids. */
+export interface QuotaUserHint { id: number | string; username: string; email?: string }
+type Names = Record<string, string>;
+
+const scopeLabel = (policy: Pick<QuotaPolicy, 'scope_type' | 'scope_value'>, names: Names = {}) =>
   policy.scope_type === 'global' ? 'Global'
-    : `${policy.scope_type === 'user' ? 'User' : 'Role'} · ${policy.scope_value}`;
+    : policy.scope_type === 'user'
+      ? `User · ${policy.scope_value}${names[String(policy.scope_value)] ? ` (${names[String(policy.scope_value)]})` : ''}`
+      : `Role · ${policy.scope_value}`;
 
 type Action = { kind: 'create' } | { kind: 'edit' | 'disable'; policy: QuotaPolicy };
 type Errors = Record<string, string>;
@@ -33,7 +43,9 @@ function policyErrors(error: unknown, fallback: string): Errors {
   return Object.values(errors).some(Boolean) ? errors : { detail: fallback };
 }
 
-function PolicyDialog({ action, onClose, onSaved }: { action: Action; onClose: () => void; onSaved: () => void }) {
+function PolicyDialog({ action, onClose, onSaved, users, names }: {
+  action: Action; onClose: () => void; onSaved: () => void; users: QuotaUserHint[]; names: Names;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const policy = action.kind === 'create' ? null : action.policy;
   const [scope, setScope] = useState<QuotaScope>(policy?.scope_type ?? 'global');
@@ -58,6 +70,12 @@ function PolicyDialog({ action, onClose, onSaved }: { action: Action; onClose: (
       if (action.kind === 'disable') {
         await quotaApi.disable(action.policy.id);
       } else {
+        const requested = entries.max_requests.trim();
+        if (REQUEST_CAP !== null && requested && Number(requested) > REQUEST_CAP) {
+          setErrors({ max_requests: `At most ${REQUEST_CAP} requests per day: that is the AI provider's limit.` });
+          setBusy(false);
+          return;
+        }
         const limits = {
           max_requests: entries.max_requests.trim() || null,
           max_input_tokens: entries.max_input_tokens.trim() || null,
@@ -85,10 +103,10 @@ function PolicyDialog({ action, onClose, onSaved }: { action: Action; onClose: (
         <div className="ad-modal-header"><h3 id="quota-policy-dialog-title">{title}</h3></div>
         <div className="ad-modal-body">
           {action.kind === 'disable' ? (
-            <p>Disable the {scopeLabel(action.policy)} policy? Its audit history will be kept.</p>
+            <p>Disable the {scopeLabel(action.policy, names)} policy? Its audit history will be kept.</p>
           ) : (
             <>
-              {action.kind === 'edit' && <p className="quota-muted">{scopeLabel(action.policy)}</p>}
+              {action.kind === 'edit' && <p className="quota-muted">{scopeLabel(action.policy, names)}</p>}
               {action.kind === 'create' && (
                 <>
                   <label className="ad-form-group ad-form-label">
@@ -106,8 +124,14 @@ function PolicyDialog({ action, onClose, onSaved }: { action: Action; onClose: (
                     <label className="ad-form-group ad-form-label">
                       {scope === 'user' ? 'UPM user ID' : 'Role type'}
                       {scope === 'user' ? (
-                        <input className="ad-form-input" value={scopeValue} onChange={event => setScopeValue(event.target.value)}
-                          inputMode="numeric" pattern="[0-9]+" required disabled={busy} aria-invalid={!!errors.scope_value} />
+                        <>
+                          <input className="ad-form-input" value={scopeValue} onChange={event => setScopeValue(event.target.value)}
+                            inputMode="numeric" pattern="[0-9]+" required disabled={busy} aria-invalid={!!errors.scope_value}
+                            list="quota-user-options" />
+                          <datalist id="quota-user-options">
+                            {users.map(user => <option key={user.id} value={String(user.id)}>{user.username}{user.email ? ` (${user.email})` : ''}</option>)}
+                          </datalist>
+                        </>
                       ) : (
                         <select className="ad-form-input" value={scopeValue} onChange={event => setScopeValue(event.target.value)}
                           required disabled={busy} aria-invalid={!!errors.scope_value}>
@@ -146,7 +170,8 @@ function PolicyDialog({ action, onClose, onSaved }: { action: Action; onClose: (
   );
 }
 
-export default function AdminQuotaPolicies() {
+export default function AdminQuotaPolicies({ users = [] }: { users?: QuotaUserHint[] }) {
+  const names: Names = Object.fromEntries(users.map(user => [String(user.id), user.username]));
   const [result, setResult] = useState<{ policies: QuotaPolicy[]; audit: QuotaAudit[] } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -187,6 +212,9 @@ export default function AdminQuotaPolicies() {
             </button>
           </div>
         </header>
+        <p className="quota-muted mx-6 my-3">
+          Requests per day are limited by the AI provider ({REQUEST_CAP !== null ? <strong>{REQUEST_CAP}</strong> : 'default 50'}); the server refuses a higher value. The narrowest scope wins: user, then role, then global.
+        </p>
         {error && <p className="ad-quota-field-error mx-6 my-3" role="alert">{error}</p>}
         {loading && !result && <p className="quota-muted mx-6 my-3" role="status">Loading quota policies…</p>}
         {result && (result.policies.length === 0 ? <p className="quota-muted mx-6 my-3">No quota policies yet.</p> : (
@@ -198,14 +226,14 @@ export default function AdminQuotaPolicies() {
               </tr></thead>
               <tbody>{result.policies.map(policy => (
                 <tr key={policy.id}>
-                  <th scope="row">{scopeLabel(policy)}</th>
+                  <th scope="row">{scopeLabel(policy, names)}</th>
                   {limitKeys.map(field => <td key={field}>{formatLimit(policy[field])}</td>)}
                   <td>{policy.active ? 'Active' : 'Disabled'}</td>
                   <td><div className="ad-quota-table-actions">
                     <button type="button" className="ad-btn ad-btn-secondary" disabled={loading}
-                      aria-label={`Edit ${scopeLabel(policy)} policy`} onClick={() => setAction({ kind: 'edit', policy })}>Edit</button>
+                      aria-label={`Edit ${scopeLabel(policy, names)} policy`} onClick={() => setAction({ kind: 'edit', policy })}>Edit</button>
                     <button type="button" className="ad-btn ad-btn-secondary" disabled={loading || !policy.active}
-                      aria-label={`Disable ${scopeLabel(policy)} policy`} onClick={() => setAction({ kind: 'disable', policy })}>Disable</button>
+                      aria-label={`Disable ${scopeLabel(policy, names)} policy`} onClick={() => setAction({ kind: 'disable', policy })}>Disable</button>
                   </div></td>
                 </tr>
               ))}</tbody>
@@ -220,9 +248,9 @@ export default function AdminQuotaPolicies() {
             : <ul className="ad-quota-audit">{result.audit.map(entry => (
               <li key={entry.id}>
                 <details>
-                  <summary>{scopeLabel(entry.after)} · {entry.action === 'create' ? 'Created'
+                  <summary>{scopeLabel(entry.after, names)} · {entry.action === 'create' ? 'Created'
                     : entry.action === 'update' ? 'Updated' : 'Disabled'} · Policy #{entry.policy_id}</summary>
-                  <p>By user {entry.actor_id} · <time dateTime={entry.created_at}>{new Date(entry.created_at).toLocaleString('en')}</time></p>
+                  <p>By user {entry.actor_id}{names[String(entry.actor_id)] ? ` (${names[String(entry.actor_id)]})` : ''} · <time dateTime={entry.created_at}>{new Date(entry.created_at).toLocaleString('en')}</time></p>
                   <div className="quota-table-scroll"><table className="quota-table">
                     <thead><tr><th scope="col">Field</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
                     <tbody>
@@ -239,7 +267,7 @@ export default function AdminQuotaPolicies() {
             ))}</ul>}
         </div>
       </section>}
-      {action && <PolicyDialog action={action} onClose={() => setAction(null)} onSaved={() => {
+      {action && <PolicyDialog action={action} users={users} names={names} onClose={() => setAction(null)} onSaved={() => {
         setAction(null);
         refresh();
       }} />}

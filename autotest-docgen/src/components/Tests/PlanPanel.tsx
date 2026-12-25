@@ -16,6 +16,9 @@ const PlanTab: React.FC<{ jobId: string }> = ({ jobId }) => {
   if (loading && !data) return <div className="tp-muted tp-row"><Loader2 size={16} className="tp-spin" /> {t('common.loading')}</div>;
   if (error || !data) return <div className="tp-empty">{t('plan.none')}</div>;
 
+  // The backend plan lists only id/file/kind per unit; show the levels column only when it carries data.
+  const hasLevels = data.units.some((u) => u.tiers && u.tiers.length > 0);
+
   return (
     <div>
       <div className="tp-counters">
@@ -27,20 +30,22 @@ const PlanTab: React.FC<{ jobId: string }> = ({ jobId }) => {
       <div className="tp-tablewrap">
         <table className="tp-table">
           <thead>
-            <tr><th>{t('plan.unit')}</th><th>{t('plan.levels')}</th><th>{t('plan.kind')}</th></tr>
+            <tr><th>{t('plan.unit')}</th>{hasLevels && <th>{t('plan.levels')}</th>}<th>{t('plan.kind')}</th></tr>
           </thead>
           <tbody>
             {data.units.map((u) => (
               <tr key={u.id}>
                 <td>
                   <span className="tp-mono" title={u.qualname ?? u.id}>{u.qualname ?? u.id}</span>
-                  {(u.file || u.lines) && (
-                    <div className="tp-muted tp-small tp-filepath">
+                  {((u.file && !(u.qualname == null && u.id.startsWith(u.file))) || u.lines) && (
+                    <div className="tp-muted tp-small tp-plan-file" title={u.file}>
                       {u.file}{u.lines ? ` L${u.lines[0]}–${u.lines[1]}` : ''}
                     </div>
                   )}
                 </td>
-                <td>{u.tiers && u.tiers.length ? u.tiers.map((l) => t(`level.${l}` as 'level.unit')).join(' · ') : <span className="tp-dash">—</span>}</td>
+                {hasLevels && (
+                  <td>{u.tiers && u.tiers.length ? u.tiers.map((l) => t(`level.${l}` as 'level.unit')).join(' · ') : <span className="tp-dash">—</span>}</td>
+                )}
                 <td className="tp-muted tp-small">
                   {u.kind}
                   {u.branches !== undefined && ` · ${t('plan.branches', { n: u.branches })}`}
@@ -64,7 +69,7 @@ const PlanTab: React.FC<{ jobId: string }> = ({ jobId }) => {
                 {data.integration_groups.map((g) => (
                   <tr key={g.group_id}>
                     <td>
-                      <strong>{g.group_id}</strong>
+                      <strong className="tp-group-id" title={g.group_id}>{g.group_id}</strong>
                       <div className="tp-mono tp-small" title={g.entry}>{g.entry}</div>
                     </td>
                     <td className="tp-small">

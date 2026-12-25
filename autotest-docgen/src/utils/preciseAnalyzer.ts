@@ -502,36 +502,6 @@ function analyzePythonParameterRelationships(className: string, methodName: stri
 }
 
 /**
- * Normalize relationships and keep highest-priority relation when duplicates exist
- */
-function normalizeRelationships(rels: Relationship[]): Relationship[] {
-  const priority: Record<string, number> = {
-    'inheritance': 6,
-    'implementation': 5,
-    'composition': 4,
-    'aggregation': 3,
-    'association': 2,
-    'dependency': 1
-  };
-
-  const map = new Map<string, Relationship>();
-  rels.forEach(r => {
-    const key = `${r.from}|||${r.to}|||${r.label || ''}`;
-    const existing = map.get(key);
-    if (!existing) {
-      map.set(key, r);
-    } else {
-      // keep highest priority
-      if ((priority[r.type] || 0) > (priority[existing.type] || 0)) {
-        map.set(key, r);
-      }
-    }
-  });
-
-  return Array.from(map.values());
-}
-
-/**
  * توليد كود Mermaid من البيانات مع معالجة صحيحة للعلاقات UML
  */
 export function generateMermaidCode(data: ClassDiagramData): string {

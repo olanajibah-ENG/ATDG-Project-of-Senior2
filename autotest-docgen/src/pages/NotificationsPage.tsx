@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Bell, Check, Trash2, Clock, CheckCircle, X, ArrowLeft } from 'lucide-react';
+import { Bell, Check, Trash2, Clock, CheckCircle, X, ArrowLeft, Gauge } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import apiService from '../services/api.service';
 import { useLanguage } from '../context/LanguageContext';
@@ -131,8 +131,14 @@ const NotificationsPage: React.FC = () => {
 
         if (notification.action_url) {
             navigate(notification.action_url);
+        } else if (isQuotaNotification(notification)) {
+            navigate('/dashboard/ai-usage');
         }
     };
+
+    // The 80 % / 100 % AI quota notices come from the Notification Service; the exact type name is not fixed
+    // by the specification, so anything with "quota" in its type is treated as one (A).
+    const isQuotaNotification = (n: Notification) => `${n.notification_type ?? ''} ${n.type ?? ''} ${n.related_type ?? ''}`.toLowerCase().includes('quota');
 
     const formatTimeAgo = (dateString: string) => {
         const date = new Date(dateString);
@@ -145,7 +151,8 @@ const NotificationsPage: React.FC = () => {
         return i18n.t('notifications.time.days', { count: Math.floor(diffInSeconds / 86400) });
     };
 
-    const getNotificationIcon = (type: string) => {
+    const getNotificationIcon = (type: string, quota = false) => {
+        if (quota) return <Gauge size={20} className={`notification-type-icon ${type === 'error' ? 'error' : 'warning'}`} />;
         switch (type) {
             case 'success': return <CheckCircle size={20} className="notification-type-icon success" />;
             case 'warning': return <Clock size={20} className="notification-type-icon warning" />;
@@ -219,7 +226,7 @@ const NotificationsPage: React.FC = () => {
                             >
                                 <div className="notification-card-content">
                                     <div className="notification-icon">
-                                        {getNotificationIcon(notification.type)}
+                                        {getNotificationIcon(notification.type, isQuotaNotification(notification))}
                                     </div>
                                     <div className="notification-details">
                                         <h3 className="notification-title">

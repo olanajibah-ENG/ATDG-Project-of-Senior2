@@ -104,6 +104,13 @@ apiClient.interceptors.request.use(
 // Response interceptor: Handle 401 errors and refresh tokens
 apiClient.interceptors.response.use(
     (response: AxiosResponse) => {
+        // A POST to the AI service may spend quota: let the header quota ring look again shortly.
+        try {
+            const cfg = response.config;
+            if (cfg?.method?.toLowerCase() === 'post' && cfg.url?.includes('/api/analysis/') && !cfg.url.includes('/quota/')) {
+                window.dispatchEvent(new Event('quota:refresh'));
+            }
+        } catch { /* never let this affect the response */ }
         return response;
     },
     async (error: AxiosError) => {

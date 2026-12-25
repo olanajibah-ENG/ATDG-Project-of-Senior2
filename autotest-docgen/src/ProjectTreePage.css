@@ -396,7 +396,7 @@
 }
 
 .fv-panel.light .fv-empty { color: #94a3b8; }
-.fv-panel.dark  .fv-empty { color: #475569; }
+.fv-panel.dark  .fv-empty { color: #94a3b8; }
 
 .fv-empty-icon { opacity: 0.25; }
 
@@ -462,7 +462,7 @@
 }
 
 .fv-panel.light .fv-filepath { color: #94a3b8; }
-.fv-panel.dark  .fv-filepath { color: #475569; }
+.fv-panel.dark  .fv-filepath { color: #94a3b8; }
 
 .fv-actions {
   display: flex;
@@ -551,7 +551,7 @@
 }
 
 .fv-panel.light .fv-line-num { color: #94a3b8; }
-.fv-panel.dark  .fv-line-num { color: #475569; }
+.fv-panel.dark  .fv-line-num { color: #94a3b8; }
 
 .fv-code {
   flex: 1;
@@ -742,7 +742,7 @@
 }
 
 .fv-panel.light .fv-cb-lines { color: #94a3b8; }
-.fv-panel.dark  .fv-cb-lines { color: #475569; }
+.fv-panel.dark  .fv-cb-lines { color: #94a3b8; }
 
 /* ── Controls (right side) ──────────────────────────────────────── */
 .fv-cb-controls {
@@ -1002,7 +1002,7 @@
 .ptp-card.dark  .ptp-level-btn { color: #94a3b8; }
 
 .ptp-level-btn.active {
-  background: linear-gradient(135deg, var(--uds-secondary), var(--uds-primary));
+  background: linear-gradient(135deg, #0e7490, var(--uds-primary));
   color: #fff;
 }
 
@@ -1012,7 +1012,7 @@
   align-items: center;
   gap: 6px;
   padding: 7px 16px;
-  background: linear-gradient(135deg, var(--uds-secondary), var(--uds-primary));
+  background: linear-gradient(135deg, #0e7490, var(--uds-primary));
   border: none;
   border-radius: 8px;
   color: #fff;
@@ -1254,3 +1254,16 @@
 
 .fv-explanation-pane.light .fv-explanation-text { color: #1e293b; }
 .fv-explanation-pane.dark  .fv-explanation-text { color: #cbd5e1; }
+
+/* ── Files deleted in the selected version ─────────────────────────────── */
+.pt-deleted { margin: 10px 8px 8px; border-top: 1px dashed rgba(128, 128, 128, 0.4); padding-top: 8px; }
+.pt-deleted-toggle {
+  display: flex; align-items: center; gap: 6px; width: 100%;
+  background: none; border: none; cursor: pointer; padding: 4px 2px;
+  font-size: 12px; font-weight: 600; color: inherit; opacity: 0.85;
+}
+.pt-deleted-toggle:hover { opacity: 1; }
+.pt-deleted-list { list-style: none; margin: 4px 0 0; padding: 0 0 0 20px; font-size: 12px; font-family: monospace; }
+.pt-deleted-list li { padding: 2px 0; text-decoration: line-through; opacity: 0.7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pt-tree-panel.light .pt-deleted-toggle { color: #b42318; }
+.pt-tree-panel.dark  .pt-deleted-toggle { color: #f97066; }

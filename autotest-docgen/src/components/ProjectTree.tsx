@@ -27,6 +27,14 @@ interface ProjectTreeProps {
   selectedNodeId: string | null;
   onSelectFile: (node: FileNode) => void;
   isDarkMode: boolean;
+  /** 'ar' | 'en' (default 'en'): language of the version counters and the "deleted" section */
+  language?: string;
+}
+
+/** A file the selected version no longer has (GET .../tree/ → deleted_files). */
+interface DeletedFile {
+  filepath: string;
+  filename?: string;
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -374,10 +382,36 @@ const TreeNode: React.FC<{
 interface VersionInfo {
   version_number: number;
   created_at: string;
+  /** null when the back end did not send the counter (older versions) */
+  added: number | null;
+  modified: number | null;
+  deleted: number | null;
 }
 
-const ProjectTree: React.FC<ProjectTreeProps> = ({ projectId, selectedNodeId, onSelectFile, isDarkMode }) => {
+const asCount = (x: unknown): number | null => (typeof x === 'number' && Number.isFinite(x) ? x : null);
+
+/** "+2 ~1 −1" : new, modified, deleted. Counters that are null or 0 are left out. */
+const formatCounters = (v: VersionInfo): string => {
+  const parts: string[] = [];
+  if (v.added) parts.push(`+${v.added}`);
+  if (v.modified) parts.push(`~${v.modified}`);
+  if (v.deleted) parts.push(`\u2212${v.deleted}`);
+  return parts.join(' ');
+};
+
+const toVersionInfo = (v: any): VersionInfo => ({
+  version_number: v.version_number,
+  created_at: v.created_at || '',
+  added: asCount(v.new_files),
+  modified: asCount(v.modified_files),
+  deleted: asCount(v.deleted_files),
+});
+
+const ProjectTree: React.FC<ProjectTreeProps> = ({ projectId, selectedNodeId, onSelectFile, isDarkMode, language = 'en' }) => {
+  const ar = language === 'ar';
   const [tree, setTree] = useState<FileNode[]>([]);
+  const [deletedFiles, setDeletedFiles] = useState<DeletedFile[]>([]);
+  const [showDeleted, setShowDeleted] = useState(false);
   const [versions, setVersions] = useState<VersionInfo[]>([]);
   const [selectedVersion, setSelectedVersion] = useState<string>('');
   const [loading, setLoading] = useState(true);
@@ -390,9 +424,7 @@ const ProjectTree: React.FC<ProjectTreeProps> = ({ projectId, selectedNodeId, on
       // apiClient بيضيف الـAuthorization header تلقائياً — ما عاد في حاجة لـgetAuthToken() هون
       const res = await apiClient.get(`/api/upm/projects/${projectId}/versions/`);
       const data = res.data;
-      const vList: VersionInfo[] = Array.isArray(data)
-        ? data.map((v: any) => ({ version_number: v.version_number, created_at: v.created_at || '' }))
-        : (data.versions || []).map((v: any) => ({ version_number: v.version_number, created_at: v.created_at || '' }));
+      const vList: VersionInfo[] = (Array.isArray(data) ? data : data.versions || []).map(toVersionInfo);
       setVersions(vList);
     } catch (_) {
       // versions are optional — silently ignore
@@ -404,6 +436,7 @@ const ProjectTree: React.FC<ProjectTreeProps> = ({ projectId, selectedNodeId, on
     setLoading(true);
     setError(null);
     setTree([]);
+    setDeletedFiles([]);
 
     try {
       const versionParam = selectedVersion ? `?version=${selectedVersion}` : '';
@@ -414,6 +447,12 @@ const ProjectTree: React.FC<ProjectTreeProps> = ({ projectId, selectedNodeId, on
 
       const files: any[] = data.flat_files || data.files || data.results || [];
       const builtTree = buildTree(files);
+      const gone: any[] = Array.isArray(data.deleted_files) ? data.deleted_files : [];
+      setDeletedFiles(
+        gone
+          .map((f) => ({ filepath: String(f?.filepath ?? f?.filename ?? ''), filename: f?.filename }))
+          .filter((f) => f.filepath !== ''),
+      );
 
       // Fetch analysis results and attach them to matching file nodes.
       // This is what makes selectedNode.analysis_result.id available in FileViewer.
@@ -475,7 +514,8 @@ const ProjectTree: React.FC<ProjectTreeProps> = ({ projectId, selectedNodeId, on
               <option value="">Latest Version</option>
               {versions.map(v => (
                 <option key={v.version_number} value={String(v.version_number)}>
-                  Version {v.version_number}{formatVersionDate(v.created_at)}
+                  {ar ? 'الإصدار' : 'Version'} {v.version_number}{formatVersionDate(v.created_at)}
+                  {formatCounters(v) ? `  ·  ${formatCounters(v)}` : ''}
                 </option>
               ))}
             </select>
@@ -524,6 +564,29 @@ const ProjectTree: React.FC<ProjectTreeProps> = ({ projectId, selectedNodeId, on
                 isDarkMode={isDarkMode}
               />
             ))}
+          </div>
+        )}
+
+        {/* Files the selected version no longer has */}
+        {!loading && !error && deletedFiles.length > 0 && (
+          <div className="pt-deleted">
+            <button
+              type="button"
+              className="pt-deleted-toggle"
+              onClick={() => setShowDeleted((v) => !v)}
+              aria-expanded={showDeleted}
+            >
+              {showDeleted ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+              <span>{ar ? 'محذوفة في هذا الإصدار' : 'Deleted in this version'}</span>
+              <span className="pt-count">{deletedFiles.length}</span>
+            </button>
+            {showDeleted && (
+              <ul className="pt-deleted-list" dir="ltr">
+                {deletedFiles.map((f) => (
+                  <li key={f.filepath} title={f.filepath}>{f.filepath}</li>
+                ))}
+              </ul>
+            )}
           </div>
         )}
       </div>

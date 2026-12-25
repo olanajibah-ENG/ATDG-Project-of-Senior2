@@ -43,7 +43,7 @@ else:
         raise ValueError("❌ AI_DJANGO_SECRET_KEY must be set in production environment")
 
 # Notification Service URL
-NOTIFICATION_SERVICE_URL = os.environ.get('NOTIFICATION_SERVICE_URL', 'http://notification_django:8000') 
+NOTIFICATION_SERVICE_URL = os.environ.get('NOTIFICATION_SERVICE_URL', 'http://notification-service:8000')
 
 # دائماً استخدم ['*'] في التطوير لتجنب مشاكل Host
 ALLOWED_HOSTS = ['*', 'ai_django_app:8000', 'localhost', '127.0.0.1'] 
@@ -249,6 +249,7 @@ CORS_ALLOWED_ORIGINS = [
     "http://127.0.0.1:3001",
 ]
 CORS_ALLOW_CREDENTIALS = True
+CORS_EXPOSE_HEADERS = ["X-Affected-Unavailable"]
 
 REST_FRAMEWORK = {
    'DEFAULT_AUTHENTICATION_CLASSES': (
@@ -284,6 +285,59 @@ CELERY_TASK_ROUTES = {'core_ai.testgen.sandbox_pass': {'queue': 'test_sandbox'}}
 
 
 CELERY_BEAT_SCHEDULER = 'django_celery_beat.schedulers:DatabaseScheduler'
+
+# ── F6: Frontend UI Testing (Spec 01: API Foundation) ───────────────────────
+F6_RATE_LIMIT_RUNS_PER_HOUR = int(os.environ.get('F6_RATE_LIMIT_RUNS_PER_HOUR', '10'))
+F6_REDIS_DB = int(os.environ.get('F6_REDIS_DB', '1'))
+F6_REDIS_PREFIX = os.environ.get('F6_REDIS_PREFIX', 'f6:')
+F6_RUNS_COLLECTION = os.environ.get('F6_RUNS_COLLECTION', 'frontend_runs')
+F6_AUDIT_COLLECTION = os.environ.get('F6_AUDIT_COLLECTION', 'frontend_audit')
+F6_SECRETS_COLLECTION = os.environ.get('F6_SECRETS_COLLECTION', 'frontend_secrets')
+F6_ARTIFACTS_COLLECTION = os.environ.get('F6_ARTIFACTS_COLLECTION', 'frontend_artifacts')
+
+# --- F6 Spec 03: egress proxy ---
+F6_EGRESS_PROXY_URL = os.environ.get('F6_EGRESS_PROXY', '')
+# ----------------------------------------
+
+# --- F6 Spec 04: executor worker ---
+F6_RUNNER_IMAGE = os.environ.get('F6_RUNNER_IMAGE', 'atdg-f6-runner:1')
+F6_RUNNER_TIMEOUT_SECONDS = int(os.environ.get('F6_RUNNER_TIMEOUT_SECONDS', '180'))
+F6_WORKER_BROKER_URL = os.environ.get('F6_WORKER_BROKER_URL', 'redis://localhost:6379/1')
+F6_WORKER_RESULT_BACKEND = os.environ.get('F6_WORKER_RESULT_BACKEND', 'redis://localhost:6379/1')
+if isinstance(CELERY_TASK_ROUTES, dict):
+    CELERY_TASK_ROUTES.update({'f6.run_smoke': {'queue': 'test_frontend'}})
+# ----------------------------------------
+
+# --- F6 Spec 06: hardening (rate limits, sweeper, retention) ---
+F6_ACTIVE_RUN_LIMIT = int(os.environ.get('F6_ACTIVE_RUN_LIMIT', '1'))
+F6_DAILY_RUN_LIMIT = int(os.environ.get('F6_DAILY_RUN_LIMIT', '20'))
+F6_RATE_LIMIT_HOST_RUNS_PER_HOUR = int(os.environ.get('F6_RATE_LIMIT_HOST_RUNS_PER_HOUR', '5'))
+F6_STUCK_RUN_MINUTES = int(os.environ.get('F6_STUCK_RUN_MINUTES', '10'))
+F6_SWEEP_INTERVAL_SECONDS = int(os.environ.get('F6_SWEEP_INTERVAL_SECONDS', '300'))
+F6_ARTIFACT_RETENTION_DAYS = int(os.environ.get('F6_ARTIFACT_RETENTION_DAYS', '30'))
+F6_RUN_RETENTION_DAYS = int(os.environ.get('F6_RUN_RETENTION_DAYS', '90'))
+F6_RETENTION_INTERVAL_SECONDS = int(os.environ.get('F6_RETENTION_INTERVAL_SECONDS', '86400'))
+# F6_RATE_LIMIT_RUNS_PER_HOUR (Spec 01) is superseded by the Spec 06
+# contract limits above; kept defined for backward compatibility.
+# ------------------------------------------------------------
+
+# --- F6 Spec 07: scenario mode (steps, secrets) ---
+F6_SECRETS_KEY = os.environ.get('F6_SECRETS_KEY', '')
+F6_SECRETS_TTL_SECONDS = int(os.environ.get('F6_SECRETS_TTL_SECONDS', '3600'))
+F6_SCENARIO_MAX_STEPS = int(os.environ.get('F6_SCENARIO_MAX_STEPS', '30'))
+F6_SCENARIO_STEP_TIMEOUT_MS = int(os.environ.get('F6_SCENARIO_STEP_TIMEOUT_MS', '10000'))
+F6_SECRETS_MAX_PER_RUN = int(os.environ.get('F6_SECRETS_MAX_PER_RUN', '20'))
+# ----------------------------------------
+
+# --- F6 Spec 08: AI scenario assist (advisory suggestions only) ---
+F6_AI_MODEL = os.environ.get('F6_AI_MODEL', '')
+F6_AI_MAX_OUTPUT_TOKENS = int(os.environ.get('F6_AI_MAX_OUTPUT_TOKENS', '3000'))
+F6_AI_DAILY_LIMIT = int(os.environ.get('F6_AI_DAILY_LIMIT', '20'))
+F6_AI_CONTEXT_MAX_CHARS = int(os.environ.get('F6_AI_CONTEXT_MAX_CHARS', '16000'))
+F6_AI_FETCH_TIMEOUT_SECONDS = int(os.environ.get('F6_AI_FETCH_TIMEOUT_SECONDS', '10'))
+F6_AI_MAX_CONTEXT_BYTES = int(os.environ.get('F6_AI_MAX_CONTEXT_BYTES', '524288'))
+# ------------------------------------------------------------
+
 
 
 LOGGING = {
@@ -332,3 +386,39 @@ LLM_RATE_LIMIT = {
     'CACHE_TIMEOUT': 3600 * 24,  # 24 ساعة
     'RETRY_AFTER_MINUTES': 60,   # انتظار ساعة بعد rate limit
 }
+
+
+# F4 affected tests (disabled per binding until explicitly enabled).
+def _f4_positive_int(name, default):
+    value = int(os.environ.get(name, default))
+    if value <= 0:
+        raise ValueError(f'{name} must be positive')
+    return value
+
+F4_AFFECTED_UNIT_PERCENT = _f4_positive_int("F4_AFFECTED_UNIT_PERCENT", 50)
+F4_UNRESOLVED_CALL_PERCENT = _f4_positive_int("F4_UNRESOLVED_CALL_PERCENT", 25)
+F4_UNRESOLVED_CALL_MINIMUM = _f4_positive_int("F4_UNRESOLVED_CALL_MINIMUM", 3)
+F4_ORPHAN_GRACE_SECONDS = _f4_positive_int("F4_ORPHAN_GRACE_SECONDS", 604800)
+if max(F4_AFFECTED_UNIT_PERCENT, F4_UNRESOLVED_CALL_PERCENT) > 100:
+    raise ValueError("F4 percentage thresholds must be at most 100")
+F4_GENERATION_LEVELS = tuple(dict.fromkeys(level.strip() for level in os.environ.get("F4_GENERATION_LEVELS", "unit").split(",") if level.strip()))
+if set(F4_GENERATION_LEVELS) - {"unit", "edge", "integration"}:
+    raise ValueError("Invalid F4 generation level")
+F4_MODEL_REQUEST_LIMIT = int(os.environ.get("F4_MODEL_REQUEST_LIMIT", "0"))
+if F4_MODEL_REQUEST_LIMIT < 0:
+    raise ValueError("F4 model request limit must be nonnegative")
+
+F4_UPM_CONTROL_KEY = os.environ.get("INTERNAL_SERVICE_KEY", "dev-internal-key-change-in-prod" if DEBUG else "")
+F4_CONTROL_TIMEOUT_SECONDS = _f4_positive_int("F4_CONTROL_TIMEOUT_SECONDS", 10)
+F4_MAX_SOURCE_REQUEST_BYTES = _f4_positive_int("F4_MAX_SOURCE_REQUEST_BYTES", 32 * 1024 * 1024)
+F4_STAGED_PAYLOADS_COLLECTION = "f4_staged_payloads"
+
+# P1A internal fixture. Empty configuration leaves execution disabled.
+F4_FIXTURE_PROJECT_ID = os.environ.get("F4_FIXTURE_PROJECT_ID", "")
+F4_FIXTURE_RECORD_ID = os.environ.get("F4_FIXTURE_RECORD_ID", "")
+CELERY_IMPORTS += ("core_ai.celery_tasks.affected_tasks",)
+CELERY_TASK_ROUTES["core_ai.f4.fixture_stage"] = {"queue": "test_sandbox"}
+
+F4_GENERAL_EXECUTION_ENABLED = os.environ.get("F4_GENERAL_EXECUTION_ENABLED", "false").lower() == "true"
+
+F4_GENERATION_ENABLED = os.environ.get("F4_GENERATION_ENABLED", "false").lower() == "true"

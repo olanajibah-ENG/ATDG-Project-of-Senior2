@@ -1,5 +1,5 @@
 import React from 'react';
-import { Shield, Clock, MapPin, Smartphone, Monitor } from 'lucide-react';
+import { Shield, Clock} from 'lucide-react';
 
 interface SecurityModalProps {
     isOpen: boolean;

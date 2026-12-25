@@ -134,13 +134,13 @@
 }
 
 .pcp-btn-view {
-  background: var(--uds-secondary);
+  background: #0e7490;
   color: #fff;
 }
 .pcp-btn-view:hover { filter: brightness(1.08); }
 
 .pcp-btn-download {
-  background: #10b981;
+  background: #047857;
   color: #fff;
 }
 .pcp-btn-download:hover { filter: brightness(1.08); }

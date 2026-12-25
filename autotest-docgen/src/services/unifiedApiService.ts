@@ -5,6 +5,7 @@
 
 import apiClient from './apiClient';
 import logger from '../utils/logger';
+import { backendZipPaths, deletedByUpload, listZipEntries } from './zipPreview';
 
 // Helper: format file size for logging
 const formatFileSize = (bytes: number): string => {
@@ -14,6 +15,69 @@ const formatFileSize = (bytes: number): string => {
   const i = Math.floor(Math.log(bytes) / Math.log(k));
   return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
 };
+
+
+/** Result of a finished upload task (GET /api/upm/tasks/{id}/ with status "completed"). */
+export interface UploadTaskResult {
+  task_id?: string;
+  status?: string;
+  version_number?: number | null;
+  file_count?: number;
+  mysql_saved?: Record<string, unknown>;
+  [k: string]: unknown;
+}
+
+/** Counters of one project version. A field is null when the back end did not send it. */
+export interface VersionChanges {
+  version_number: number;
+  total: number | null;
+  added: number | null;
+  modified: number | null;
+  deleted: number | null;
+}
+
+export const versionChangesFrom = (v: any): VersionChanges => {
+  const n = (x: unknown): number | null => (typeof x === 'number' && Number.isFinite(x) ? x : null);
+  return {
+    version_number: v.version_number,
+    total: n(v.total_files),
+    added: n(v.new_files),
+    modified: n(v.modified_files),
+    deleted: n(v.deleted_files),
+  };
+};
+
+/** "2 new, 1 modified, 1 deleted" (or Arabic). Counters that are null or 0 are left out. */
+export const describeVersionChanges = (c: VersionChanges | null, lang: string = 'en'): string => {
+  if (!c) return '';
+  const ar = lang === 'ar';
+  const parts: string[] = [];
+  if (c.added) parts.push(ar ? `${c.added} جديد` : `${c.added} new`);
+  if (c.modified) parts.push(ar ? `${c.modified} معدّل` : `${c.modified} modified`);
+  if (c.deleted) parts.push(ar ? `${c.deleted} محذوف` : `${c.deleted} deleted`);
+  return parts.join(ar ? '، ' : ', ');
+};
+
+/**
+ * The back end refused the upload on purpose and saved NOTHING.
+ *   code "mass_deletion"  -> a full upload would delete half the project or more; the user may confirm
+ *   code "ambiguous_name" -> a file name matches more than one file of the previous version
+ */
+export class UploadRejectedError extends Error {
+  code: string;
+  wouldDelete: string[];
+  topFolder: { top_folder: string; zip_has_it: boolean } | null;
+  constructor(body: any) {
+    super(typeof body?.error === 'string' && body.error ? body.error : 'The upload was refused by the server.');
+    this.name = 'UploadRejectedError';
+    this.code = typeof body?.code === 'string' ? body.code : 'rejected';
+    this.wouldDelete = Array.isArray(body?.would_delete) ? body.would_delete.map(String) : [];
+    this.topFolder = body?.top_folder && typeof body.top_folder === 'object' ? body.top_folder : null;
+  }
+  get isMassDeletion(): boolean {
+    return this.code === 'mass_deletion';
+  }
+}
 
 class UnifiedApiService {
   /**
@@ -178,13 +242,15 @@ class UnifiedApiService {
    * رفع ZIP/مجلد كامل للمشروع
    * POST /api/upm/projects/{project_id}/folder-upload/
    */
-  static async folderUpload(projectId: string, zipFile: File) {
+  static async folderUpload(projectId: string, zipFile: File, options: { confirmDeletions?: boolean } = {}) {
     try {
       logger.log('📁 Uploading folder/ZIP for project:', projectId);
       logger.log('📦 ZIP file:', zipFile.name, formatFileSize(zipFile.size));
 
       const formData = new FormData();
       formData.append('file', zipFile);
+      // Only after the user saw the "this upload deletes files" window and agreed.
+      if (options.confirmDeletions) formData.append('confirm_deletions', 'true');
 
       // Don't set Content-Type — axios will set multipart/form-data with boundary automatically
       const response = await apiClient.post(
@@ -203,7 +269,7 @@ class UnifiedApiService {
       );
 
       logger.log('✅ Folder uploaded successfully:', response.data);
-      return response.data; // { project_id, project_name, version, file_count, file_ids, files }
+      return response.data; // 202: { task_id, status, message, project_id, check_status }  → follow it with waitForUploadTask
     } catch (error) {
       logger.error('❌ Failed to upload folder:', error);
       throw error;
@@ -336,6 +402,7 @@ class UnifiedApiService {
     codeName?: string;
     githubUrl?: string;
     zipFile?: File;
+    confirmDeletions?: boolean;
   }) {
     try {
       const formData = new FormData();
@@ -344,6 +411,15 @@ class UnifiedApiService {
       for (const file of data.files) {
         formData.append('files', file);
       }
+
+      // 'paths' = one entry per file, same order. A browser only knows folders when the files came
+      // from a folder picker (webkitRelativePath); otherwise we send names only and the back end
+      // matches them to the previous version (and answers "ambiguous_name" if a name matches twice).
+      const relPaths = data.files.map((f) => (f as File & { webkitRelativePath?: string }).webkitRelativePath || '');
+      if (relPaths.length > 0 && relPaths.every((p) => p !== '')) {
+        for (const p of relPaths) formData.append('paths', p);
+      }
+      if (data.confirmDeletions) formData.append('confirm_deletions', 'true');
 
       // POST to folder-upload — handles single/multiple files, ZIP, versioning, GridFS + analysis
       const response = await apiClient.post(
@@ -378,10 +454,10 @@ class UnifiedApiService {
         `/api/upm/projects/${projectId}/github/connect/`,
         data
       );
-      logger.log('✅ GitHub repo connected:', response.data);
+      logger.log('✅ GitHub repo connected');
       return response.data;
     } catch (error) {
-      logger.error('❌ Failed to connect GitHub repo:', error);
+      logger.error('❌ Failed to connect GitHub repo');
       throw error;
     }
   }
@@ -396,6 +472,141 @@ class UnifiedApiService {
     } catch (error) {
       logger.error('❌ Failed to get project generated files:', error);
       throw error;
+    }
+  }
+
+  /**
+   * Follow an upload task until it ends.
+   * GET /api/upm/tasks/{task_id}/   (polled every few seconds)
+   *   pending | processing      -> keep waiting
+   *   completed (200)           -> returns { version_number, file_count, ... }
+   *   rejected  (409)           -> throws UploadRejectedError (nothing was saved)
+   *   failed    (500)           -> throws Error with the server's reason
+   *   404 / 410 (task unknown or its result expired) -> throws Error
+   * Axios throws on 409/500, so the body is read from error.response.
+   */
+  static async waitForUploadTask(
+    taskId: string,
+    options: { maxWaitMs?: number; intervalMs?: number; onTick?: (status: string) => void } = {}
+  ): Promise<UploadTaskResult> {
+    const { maxWaitMs = 300000, intervalMs = 2500, onTick } = options;
+    const deadline = Date.now() + maxWaitMs;
+    let networkErrors = 0;
+
+    while (Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, intervalMs));
+
+      let body: any;
+      let httpStatus = 200;
+      try {
+        const res = await apiClient.get(`/api/upm/tasks/${encodeURIComponent(taskId)}/`);
+        body = res.data;
+        networkErrors = 0;
+      } catch (err: any) {
+        if (!err?.response) {
+          // network blip: tolerate a few in a row, then give up
+          if (++networkErrors >= 5) throw err;
+          continue;
+        }
+        httpStatus = err.response.status;
+        body = err.response.data ?? {};
+        if (![409, 410, 404, 500].includes(httpStatus)) throw err;
+      }
+
+      const status: string = String(body?.status ?? '').toLowerCase();
+      onTick?.(status);
+      logger.log(`⏳ Upload task ${taskId}: ${status || httpStatus}`);
+
+      if (status === 'completed') return body as UploadTaskResult;
+      if (status === 'rejected') throw new UploadRejectedError(body);
+      if (status === 'failed') throw new Error(body?.error ? `Upload failed: ${body.error}` : 'Upload failed on the server.');
+      if (status === 'expired' || status === 'unknown' || httpStatus === 404 || httpStatus === 410) {
+        throw new Error(body?.message || 'The upload task could not be found. Check the project versions to see whether it was saved.');
+      }
+      // pending / processing / anything else: keep polling
+    }
+    throw new Error('Timed out waiting for the upload to finish. Check the project versions before uploading again.');
+  }
+
+  /**
+   * Upload (ZIP or loose files) and wait until the back end has saved the new version.
+   * Throws UploadRejectedError when the back end refuses on purpose (mass_deletion, ambiguous_name).
+   */
+  static async uploadAndWait(args: {
+    projectId: string;
+    zipFile?: File;
+    files?: File[];
+    confirmDeletions?: boolean;
+    language?: string;
+    version?: string;
+    codeName?: string;
+  }): Promise<UploadTaskResult & { project_id: string }> {
+    const queued = args.zipFile
+      ? await UnifiedApiService.folderUpload(args.projectId, args.zipFile, { confirmDeletions: args.confirmDeletions })
+      : await UnifiedApiService.uploadFilesWithProject({
+          files: args.files ?? [],
+          project_id: args.projectId,
+          language: args.language ?? 'auto-detect',
+          version: args.version ?? '',
+          codeName: args.codeName,
+          confirmDeletions: args.confirmDeletions,
+        });
+
+    const projectId: string = queued?.project_id || args.projectId;
+    if (!queued?.task_id) {
+      // Defensive: an older back end that answered synchronously has nothing to wait for.
+      return { ...(queued ?? {}), project_id: projectId } as UploadTaskResult & { project_id: string };
+    }
+    const done = await UnifiedApiService.waitForUploadTask(queued.task_id);
+    return { ...done, project_id: projectId };
+  }
+
+  /**
+   * BEFORE uploading a ZIP: which files of the project's latest version this ZIP would delete.
+   * (A ZIP upload replaces the whole project: a file that is not in it is deleted.)
+   * Returns [] when nothing would be deleted or the project has no version yet, and null when it cannot be
+   * worked out (unreadable ZIP, tree not reachable): then the upload simply goes on and the back end,
+   * which still refuses an upload that deletes half the project or more, has the last word.
+   */
+  static async predictZipDeletions(projectId: string, zipFile: File): Promise<string[] | null> {
+    const entries = await listZipEntries(zipFile);
+    if (!entries) return null;
+    try {
+      const res = await apiClient.get(`/api/upm/projects/${projectId}/tree/`);
+      const flat: any[] = Array.isArray(res.data?.flat_files) ? res.data.flat_files : [];
+      const previous = flat.map((f) => String(f?.filepath ?? f?.filename ?? '')).filter(Boolean);
+      return deletedByUpload(previous, backendZipPaths(entries));
+    } catch (err: any) {
+      return err?.response?.status === 404 ? [] : null; // 404 = the project has no version yet
+    }
+  }
+
+  /**
+   * Paths of the files a version deleted (GET .../tree/?version=N -> deleted_files).
+   * Best effort: returns [] when the tree is not available.
+   */
+  static async getDeletedFiles(projectId: string, versionNumber: number): Promise<string[]> {
+    try {
+      const res = await apiClient.get(`/api/upm/projects/${projectId}/tree/`, { params: { version: versionNumber } });
+      const list: any[] = Array.isArray(res.data?.deleted_files) ? res.data.deleted_files : [];
+      return list.map((f) => String(f?.filepath ?? f?.filename ?? '')).filter(Boolean);
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * Counters of one version (new / modified / deleted), read from the versions list.
+   * Best effort: returns null when the list or the version is not available.
+   */
+  static async getVersionChanges(projectId: string, versionNumber?: number | null): Promise<VersionChanges | null> {
+    try {
+      const res = await apiClient.get(`/api/upm/projects/${projectId}/versions/`);
+      const list: any[] = Array.isArray(res.data) ? res.data : res.data?.versions ?? [];
+      const v = versionNumber != null ? list.find((x) => x.version_number === versionNumber) : list[0];
+      return v ? versionChangesFrom(v) : null;
+    } catch {
+      return null;
     }
   }
 

@@ -1,7 +1,9 @@
-import React, { useState, useEffect } from 'react';
-import { Upload, Code, Zap, CheckCircle, XCircle, AlertCircle, X, FolderOpen, Archive, Github, Trash2, Clock, FileText } from 'lucide-react';
+import React, { useState } from 'react';
+import { Upload, Code, Zap, CheckCircle, XCircle, AlertCircle, X, FolderOpen, Archive, Github, Trash2, Clock } from 'lucide-react';
 import type { Project } from '../../services/api.service';
 import UnifiedApiService from '../../services/unifiedApiService';
+import type { F4Binding } from '../../services/f4Api.service';
+import F4BindingPanel from './F4BindingPanel';
 import { i18n } from '../../utils/i18n';
 import './CodeUploadForm.css';
 
@@ -56,6 +58,7 @@ const CodeUploadForm: React.FC<CodeUploadFormProps> = ({
   const [githubFetched, setGithubFetched] = useState(false);
   const [githubFetching, setGithubFetching] = useState(false);
   const [repoId, setRepoId] = useState<string | null>(null);
+  const [githubBinding, setGithubBinding] = useState<F4Binding | null>(null);
 
   // Local files handlers
   const handleLocalFilesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -287,9 +290,15 @@ const CodeUploadForm: React.FC<CodeUploadFormProps> = ({
         github_token: githubToken.trim() || '',
       };
 
-      console.log('Connecting to GitHub with Project ID:', project.id);
       const response = await UnifiedApiService.connectGithubRepo(project.id, payload);
-      console.log('GitHub Connect Response:', response);
+      if (response?.binding_id) setGithubBinding(response);
+      setGithubToken('');
+
+      // The back end answers at once (202 + task_id) and fetches the repository in the background.
+      // Wait for that task, otherwise the analysis starts before the files are saved.
+      if (response?.task_id) {
+        await UnifiedApiService.waitForUploadTask(response.task_id, { maxWaitMs: 600000 });
+      }
 
       if (response && response.repo_id) {
         setRepoId(response.repo_id);
@@ -298,17 +307,17 @@ const CodeUploadForm: React.FC<CodeUploadFormProps> = ({
         throw new Error('Connection succeeded but no repo_id returned.');
       }
     } catch (error: any) {
-      console.error('GitHub connection error:', error);
       // Extract the actual backend error message
       const backendError =
         error.response?.data?.detail ||
         error.response?.data?.error ||
         error.response?.data?.message ||
         (typeof error.response?.data === 'string' ? error.response.data : null) ||
+        // an error raised by the task wait (failed / rejected / timed out) has no response body
+        (!error.response && error.message ? error.message : null) ||
         JSON.stringify(error.response?.data) ||
         'Failed to connect repository. Check your URL and Token.';
       const errorMsg = backendError;
-      console.error('Backend error detail:', error.response?.data);
       setValidationError(errorMsg);
       setGithubFetched(false);
     } finally {
@@ -786,6 +795,7 @@ const CodeUploadForm: React.FC<CodeUploadFormProps> = ({
                           {repoId && <span style={{ marginLeft: '8px', opacity: 0.7 }}>(repo_id: {repoId})</span>}
                         </div>
                       )}
+                      <F4BindingPanel projectId={project.id} initialBinding={githubBinding} onConsumeInitialBinding={() => setGithubBinding(null)} />
                     </div>
                   )}
                 </div>

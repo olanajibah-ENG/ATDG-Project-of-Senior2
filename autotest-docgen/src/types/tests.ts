@@ -76,7 +76,8 @@ export type RecordStatus =
   | 'generation_failed'
   | 'environment_error'
   | 'test_failed'
-  | 'skipped';
+  | 'skipped'
+  | 'cancelled';
 
 // ── POST /jobs/ ─────────────────────────────────────────────────────────────
 export interface CreateJobRequest {
@@ -120,6 +121,7 @@ export interface JobFile {
 export type JobError = null | string | {
   code?: string;
   message?: string;
+  /** Quota numbers at the moment the job was blocked (status "blocked_quota"). */
   quota?: import('../services/quotaApi').QuotaSnapshot | null;
   [k: string]: unknown;
 };
@@ -145,6 +147,8 @@ export interface JobDetail {
   /** Codes such as "flaky_check_inconclusive", "preflight_warnings". */
   notices?: string[];
   /** Totals shown on the job while the full report is only in /coverage/. */
+  /** Set once a cancellation was accepted (POST cancel/ answer). */
+  cancel_requested_at?: string | null;
   coverage_totals?: { line_pct: number; branch_pct: number; combined_pct: number } | null;
 }
 
@@ -200,19 +204,43 @@ export interface TestRecord {
   status: RecordStatus;
   reason_code: string | null;
   test_path: string | null;
+  /** Integration records only (spec 006). */
+  group_id?: string;
+  entry_unit_id?: string;
+  member_unit_ids?: string[];
+  covered_unit_ids?: string[];
 }
 export interface RecordsResponse {
   items: TestRecord[];
   total: number;
   status_counts?: Record<string, number>;
 }
+/** Why the model suspects the code under test, not the test (reason_code "suspected_code_bug"). */
+export interface RecordExplanation {
+  location?: string | null;
+  quote?: string | null;
+  observed?: string | null;
+  expected?: string | null;
+  explanation?: string | null;
+}
+
+/** One generate / repair attempt of a record. `changed_assertions` lists what a repair changed in the test. */
+export interface RecordAttempt {
+  n?: number;
+  purpose?: string;
+  outcome?: string;
+  cause?: string | null;
+  changed_assertions?: { test?: string; index?: number; kind?: string; before?: string; after?: string }[];
+}
+
 /** GET /jobs/{id}/records/{record_id}/ : one test with its code, attempts and run output. */
 export interface RecordDetail extends TestRecord {
   executed?: boolean;
   attempts_used?: number;
   reason_detail?: string | null;
-  attempts: unknown[];
-  explanation?: string | null;
+  attempts: RecordAttempt[];
+  /** An object for suspected_code_bug; older back ends may send a plain string. */
+  explanation?: RecordExplanation | string | null;
   /** The test source; only for generated / ready / failed records. */
   test_code: string | null;
   /** Plain-language statement of what was verified (or not). */
@@ -280,11 +308,15 @@ export class ApiProblem extends Error {
   status: number;
   code: string;
 
-  constructor(status: number, code: string, message: string) {
+  /** `error.details` of the back-end envelope (e.g. { reason: "duplicate_id" }). */
+  details: Record<string, unknown>;
+
+  constructor(status: number, code: string, message: string, details: Record<string, unknown> = {}) {
     super(message);
     this.name = 'ApiProblem';
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -309,6 +341,26 @@ export interface JobHistory {
   source: 'server' | 'local';
 }
 
+// ── S6: re-run selected tests (spec 006) ────────────────────────────────────
+export interface SubsetRunRecord {
+  record_id: string;
+  test_sha256: string;
+  passed: number;
+  failed: number;
+  errors: number;
+  skipped: number;
+}
+export interface SubsetRun {
+  run_id: string;
+  mode: string;
+  record_ids: string[];
+  /** queued | running | completed | failed */
+  status: string;
+  results: { records: SubsetRunRecord[] } | null;
+  error: { code: string; message: string } | null;
+}
+export const isTerminalSubsetRun = (status: string): boolean => status === 'completed' || status === 'failed';
+
 /** Contract implemented by both the real service and the mock service. */
 export interface TestsApi {
   listJobs(projectId: string): Promise<JobHistory>;
@@ -320,6 +372,8 @@ export interface TestsApi {
   getRecords(jobId: string, filter?: RecordsFilter): Promise<RecordsResponse>;
   getRecord(jobId: string, recordId: string): Promise<RecordDetail>;
   getCoverage(jobId: string): Promise<CoverageResponse>;
-  cancelJob(jobId: string): Promise<{ job_id: string; status: JobStatus }>;
+  cancelJob(jobId: string): Promise<{ job_id: string; status: JobStatus; cancel_requested_at?: string }>;
+  createSubsetRun(jobId: string, recordIds: string[]): Promise<SubsetRun>;
+  getSubsetRun(jobId: string, runId: string): Promise<SubsetRun>;
   downloadZip(jobId: string): Promise<{ blob: Blob; filename: string }>;
 }

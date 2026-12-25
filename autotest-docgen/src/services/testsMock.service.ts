@@ -407,7 +407,15 @@ export const mockTestsApi: TestsApi = {
     const job = getJobOrThrow(jobId);
     if (isTerminalJob(snapshot(job).status)) throw new ApiProblem(409, 'conflict', 'Job already finished');
     job.cancelledAt = Date.now();
-    return { job_id: job.id, status: 'cancelled' as JobStatus };
+    return { job_id: job.id, status: 'cancelled' as JobStatus, cancel_requested_at: new Date(job.cancelledAt).toISOString() };
+  },
+
+  // S6 subset runs are not simulated
+  async createSubsetRun() {
+    throw new ApiProblem(404, 'not_found', 'Subset runs are not simulated in demo mode');
+  },
+  async getSubsetRun() {
+    throw new ApiProblem(404, 'not_found', 'Subset runs are not simulated in demo mode');
   },
 
   async downloadZip(jobId) {

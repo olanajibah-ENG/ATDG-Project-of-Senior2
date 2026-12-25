@@ -9,6 +9,7 @@ mysqlclient
 
 # ✅ Celery & Redis - للمهام الخلفية (Async Processing)
 celery[redis]==5.4.0
+kombu==5.4.2
 redis==5.0.1
 flower==2.0.1  # لمراقبة Celery tasks
 django-celery-results==2.5.1

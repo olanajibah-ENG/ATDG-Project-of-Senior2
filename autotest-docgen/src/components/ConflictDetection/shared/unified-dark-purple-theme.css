@@ -1360,3 +1360,36 @@
 .dashboard.dark .fa-proj-stat {
   color: rgba(168, 139, 250, 0.5) ;
 }
+
+/* Dark theme: the grouped rules above gave indigo / grey-600 text to both themes (too dark on dark panels) */
+html .dashboard.dark .scs-main-title { color: #e9d5ff; }
+html .dashboard.dark .scs-subtitle-text { color: #cbd5e1; }
+html .dashboard.dark .scs-card-title { color: #e9d5ff; }
+html .dashboard.dark .scs-card-desc { color: #cbd5e1; }
+html .dashboard.dark .cvc-title { color: #e9d5ff; }
+html .dashboard.dark .cvd-title { color: #e9d5ff; }
+html .dashboard.dark .fa-title { color: #e9d5ff; }
+html .dashboard.dark .cvc-back-btn { color: #e9d5ff; }
+html .dashboard.dark .cvd-back-btn { color: #e9d5ff; }
+html .dashboard.dark .fa-back-btn { color: #e9d5ff; }
+html .dashboard.dark .cvc-proj-check { color: #e9d5ff; }
+html .dashboard.dark .cvd-proj-check { color: #e9d5ff; }
+html .dashboard.dark .fa-proj-check { color: #e9d5ff; }
+html .dashboard.dark .cd-stat .lbl { color: #e9d5ff; }
+html .dashboard.dark .cvc-section-label { color: #e9d5ff; }
+html .dashboard.dark .cvd-section-label { color: #e9d5ff; }
+html .dashboard.dark .fa-section-label { color: #e9d5ff; }
+html .dashboard.dark .fa-col-title { color: #e9d5ff; }
+html .dashboard.dark .cvc-ctx-item { color: #e9d5ff; }
+html .dashboard.dark .cvd-ctx-item { color: #e9d5ff; }
+html .dashboard.dark .fa-ctx-item { color: #e9d5ff; }
+html .dashboard.dark .cd-badge.medium { color: #e9d5ff; }
+html .dashboard.dark .cd-grade.B { color: #e9d5ff; }
+html .dashboard.dark .fa-grade-circle.grade-B { color: #e9d5ff; }
+html .dashboard.dark .cd-legend { color: #cbd5e1; }
+html .dashboard.dark .cvd-proj-name { color: #e9d5ff; }
+html .dashboard.dark .cvd-file-row .cd-badge.high { color: #e9d5ff; }
+html .dashboard.dark .fa-doc-auto .cd-badge.medium { color: #e9d5ff; }
+html .dashboard.dark .fa-doc-auto-title { color: #e9d5ff; }
+html .dashboard.dark .fa-file-row .cd-badge.high { color: #e9d5ff; }
+html .dashboard.dark .cvd-relevance-badge { color: #e9d5ff; }

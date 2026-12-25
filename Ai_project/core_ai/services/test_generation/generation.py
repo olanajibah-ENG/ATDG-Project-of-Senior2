@@ -1,6 +1,6 @@
-"""Generation phase of a job: ONE unit per pass.
+"""Generation phase of a job: ONE planned work item per pass.
 
-A pass picks the next pending `unit` record, builds its context, gets an answer (an earlier one
+A pass picks the next pending record for the active level, builds its context, gets an answer (an earlier one
 when the same context was already answered, otherwise one model request), checks the answer
 without running it, and stores the outcome. Then the task re-enqueues itself.
 
@@ -39,10 +39,26 @@ STOP_MESSAGES = {
 }
 
 
+def planned_work_items(job):
+    """F1 assigns levels; an internal F4 job can select exact planned work items."""
+    items = list(planner.work_items(job["plan"], job["levels"]))
+    candidates = job.get("f4_candidates")
+    if candidates is None:
+        return items
+    requested = {(item["unit_id"], item["level"], tuple(sorted(item.get("member_unit_ids", ()))))
+                 for item in candidates}
+    return [(unit, level) for unit, level in items if (
+        unit.get("entry_unit_id", unit["id"]), level, tuple(sorted(unit.get("member_unit_ids", ())))
+    ) in requested]
+
+
 def create_records(job, record_repo):
-    """One record per (planned unit, requested level), in plan order."""
-    records = [new_record(job["job_id"], unit, level)
-               for unit, level in planner.work_items(job["plan"], job["levels"])]
+    """One record per eligible (planned unit, requested level), in plan order."""
+    records = [new_record(job["job_id"], unit, level) for unit, level in planned_work_items(job)]
+    if job.get("f4_candidates") is not None:
+        for record in records:
+            identity = [job["job_id"], record["unit_id"], record["level"], record.get("group_id", "")]
+            record["record_id"] = "t_" + test_sha256(str(identity))
     record_repo.create_many(records)
     return len(records)
 

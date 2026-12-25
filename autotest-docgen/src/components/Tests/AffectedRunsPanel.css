@@ -1,0 +1,23 @@
+.f4-runs-panel { min-width: 0; }
+.f4-run-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.f4-run-items { display: grid; gap: 6px; }
+.f4-run-row { display: flex; align-items: center; gap: 10px; text-align: start; width: 100%; padding: 10px; border: 1px solid var(--tp-border); border-radius: var(--tp-radius-sm); color: var(--tp-text); background: var(--tp-card); cursor: pointer; }
+.f4-run-row:hover, .f4-run-row.is-selected { background: var(--tp-soft); border-color: var(--tp-primary); }
+.f4-run-row-main { display: grid; flex: 1; min-width: 0; gap: 4px; }
+.f4-run-row-main > span { font-size: .78rem; color: var(--tp-text-2); overflow-wrap: anywhere; }
+.f4-run-status { padding: 4px 8px; border-radius: 999px; font-size: .75rem; background: var(--tp-info-bg); color: var(--tp-info); white-space: nowrap; }
+.f4-run-status--completed { background: var(--tp-ok-bg); color: var(--tp-ok); }
+.f4-run-status--failed { background: var(--tp-bad-bg); color: var(--tp-bad); }
+.f4-run-status--completed_with_issues, .f4-run-status--recovery_pending { background: var(--tp-warn-bg); color: var(--tp-warn); }
+.f4-run-status--cancelled { background: var(--tp-muted-bg); color: var(--tp-text-2); }
+.f4-run-detail, .f4-run-attempt, .f4-run-result { display: grid; gap: 8px; min-width: 0; }
+.f4-run-attempt { border-top: 1px solid var(--tp-border); padding-top: 12px; }
+.f4-run-detail p { margin: 0; }
+.f4-run-detail code { overflow-wrap: anywhere; }
+.f4-run-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.f4-run-metrics > span { display: grid; gap: 5px; background: var(--tp-soft); border-radius: 8px; padding: 8px; }
+.f4-run-metrics small { color: var(--tp-text-2); }
+.f4-run-published { font-size: .8rem; color: var(--tp-ok); overflow-wrap: anywhere; }
+.f4-run-list { margin: 6px 0 0; padding-inline-start: 16px; font-size: .8rem; overflow-wrap: anywhere; }
+.f4-run-result summary { cursor: pointer; font-size: .85rem; }
+@media (max-width: 520px) { .f4-run-row { flex-wrap: wrap; } .f4-run-row-main { flex-basis: 100%; } }

@@ -3,8 +3,8 @@
  * GET /jobs/{id}/records/  with the server-side filters ?status ?level ?path.
  * One row per (unit x level). Shows the generated test file path for ready tests.
  *
- * Note: the approved API gives `test_path` only. There is no endpoint for the
- * test source code, attempts or model, so there is no "test detail" drawer yet.
+ * Opening a row loads GET /jobs/{id}/records/{record_id}/ (code, run output, attempts, and for
+ * suspected_code_bug the model's explanation).
  */
 import React, { useEffect, useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
@@ -15,6 +15,7 @@ import { useTestsT } from '../../locales/testsTranslations';
 import { ALL_LEVELS, type JobFile, type RecordStatus, type TestLevel } from '../../types/tests';
 import { LevelPill } from './badges';
 import ErrorBanner from './ErrorBanner';
+import SubsetRunsPanel from './SubsetRuns';
 
 /** Details of ONE test: statement of what was verified, the code, and the sandbox run output. */
 const RecordDetailBox: React.FC<{ jobId: string; recordId: string }> = ({ jobId, recordId }) => {
@@ -26,18 +27,57 @@ const RecordDetailBox: React.FC<{ jobId: string; recordId: string }> = ({ jobId,
     <div className="tp-recdetail">
       {data.notice && <div className="tp-note">{data.notice}</div>}
       {data.reason_detail && <div className="tp-small tp-muted">{data.reason_detail}</div>}
+      {data.group_id && (
+        <div className="tp-small">
+          <div><span className="tp-muted">{t('record.group')}: </span><code>{data.group_id}</code></div>
+          {data.entry_unit_id && <div><span className="tp-muted">{t('record.entry')}: </span><code dir="ltr">{data.entry_unit_id}</code></div>}
+          {data.member_unit_ids && data.member_unit_ids.length > 0 && (
+            <div><span className="tp-muted">{t('record.members')}: </span>{data.member_unit_ids.map((m) => <code key={m} dir="ltr" style={{ marginInlineEnd: 6 }}>{m}</code>)}</div>
+          )}
+          <div>
+            <span className="tp-muted">{t('record.covered')}: </span>
+            {data.covered_unit_ids && data.covered_unit_ids.length > 0
+              ? data.covered_unit_ids.map((m) => <code key={m} dir="ltr" style={{ marginInlineEnd: 6 }}>{m}</code>)
+              : <span className="tp-dash">—</span>}
+          </div>
+        </div>
+      )}
       <div className="tp-small tp-muted">
         {data.attempts_used !== undefined && <span>{t('record.attempts', { n: data.attempts_used })} · </span>}
         {data.executed !== undefined && <span>{data.executed ? t('record.executed') : t('record.notExecuted')}</span>}
         {data.run?.duration_s != null && <span> · {data.run.duration_s}s</span>}
       </div>
+      {data.explanation && typeof data.explanation === 'object' && (
+        <div className="tp-note">
+          <strong>{t('record.explanation')}</strong>
+          {data.explanation.explanation && <div>{data.explanation.explanation}</div>}
+          {data.explanation.location && <div className="tp-small"><span className="tp-muted">{t('record.exp.location')}: </span><code dir="ltr">{data.explanation.location}</code></div>}
+          {data.explanation.quote && <pre className="tp-code" dir="ltr">{data.explanation.quote}</pre>}
+          {data.explanation.observed && <div className="tp-small"><span className="tp-muted">{t('record.exp.observed')}: </span><code dir="ltr">{data.explanation.observed}</code></div>}
+          {data.explanation.expected && <div className="tp-small"><span className="tp-muted">{t('record.exp.expected')}: </span><code dir="ltr">{data.explanation.expected}</code></div>}
+        </div>
+      )}
+      {typeof data.explanation === 'string' && data.explanation && <div className="tp-note">{data.explanation}</div>}
+      {data.attempts.length > 1 && (
+        <div className="tp-small tp-muted">
+          <strong>{t('record.attemptsList')}</strong>
+          <ul style={{ margin: '4px 0 0', paddingInlineStart: 18 }}>
+            {data.attempts.map((a, i) => (
+              <li key={a.n ?? i}>
+                #{a.n ?? i + 1} {a.purpose ?? ''}{a.outcome ? ` — ${a.outcome}` : ''}{a.cause ? ` (${a.cause})` : ''}
+                {a.changed_assertions && a.changed_assertions.length > 0 ? ` · ${t('record.attempt.changed', { n: a.changed_assertions.length })}` : ''}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {data.test_code && <pre className="tp-code" dir="ltr">{data.test_code}</pre>}
       {data.run?.output && <pre className="tp-code tp-code--out" dir="ltr">{data.run.output}</pre>}
     </div>
   );
 };
 
-const STATUSES: RecordStatus[] = ['ready', 'test_failed', 'generation_failed', 'environment_error', 'skipped', 'generated', 'planned', 'pending'];
+const STATUSES: RecordStatus[] = ['ready', 'test_failed', 'generation_failed', 'environment_error', 'skipped', 'cancelled', 'generated', 'planned', 'pending'];
 const PAGE_SIZE = 25;
 
 interface Props {
@@ -45,15 +85,21 @@ interface Props {
   files: JobFile[];
   /** changes whenever the job progressed, so the table reloads while the job runs */
   refreshKey: string;
+  /** only completed / completed_with_issues jobs accept "re-run selected tests" */
+  jobStatus: string;
 }
 
-const RecordsTab: React.FC<Props> = ({ jobId, files, refreshKey }) => {
+const RecordsTab: React.FC<Props> = ({ jobId, files, refreshKey, jobStatus }) => {
   const { t, label } = useTestsT();
   const [status, setStatus] = useState<RecordStatus | ''>('');
   const [level, setLevel] = useState<TestLevel | ''>('');
   const [path, setPath] = useState('');
   const [page, setPage] = useState(0);
   const [openId, setOpenId] = useState<string | null>(null);
+  // S6: ready records ticked for "re-run selected"; kept while filtering and paging
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const canSelect = jobStatus === 'completed' || jobStatus === 'completed_with_issues';
+  const toggle = (id: string) => setSelected((cur) => { const next = new Set(cur); if (next.has(id)) next.delete(id); else next.add(id); return next; });
 
   const { data, loading, error } = useJobResource(
     () => testsApi.getRecords(jobId, { status, level, path }),
@@ -96,6 +142,8 @@ const RecordsTab: React.FC<Props> = ({ jobId, files, refreshKey }) => {
 
       <ErrorBanner problem={error} />
 
+      <SubsetRunsPanel jobId={jobId} jobStatus={jobStatus} selected={Array.from(selected)} onStarted={() => setSelected(new Set())} />
+
       {!error && items.length === 0 && !loading && <div className="tp-empty">{t('records.empty')}</div>}
 
       {items.length > 0 && (
@@ -104,6 +152,7 @@ const RecordsTab: React.FC<Props> = ({ jobId, files, refreshKey }) => {
             <table className="tp-table">
               <thead>
                 <tr>
+                  {canSelect && <th className="tp-check-col" title={t('subset.select')} />}
                   <th>{t('records.unit')}</th>
                   <th>{t('records.level')}</th>
                   <th>{t('records.status')}</th>
@@ -114,6 +163,17 @@ const RecordsTab: React.FC<Props> = ({ jobId, files, refreshKey }) => {
                 {slice.map((r) => (
                   <React.Fragment key={r.id}>
                   <tr className="tp-row-click" onClick={() => setOpenId(openId === r.id ? null : r.id)}>
+                    {canSelect && (
+                      <td className="tp-check-col" onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          aria-label={t('subset.select')}
+                          disabled={r.status !== 'ready'}
+                          checked={selected.has(r.id)}
+                          onChange={() => toggle(r.id)}
+                        />
+                      </td>
+                    )}
                     <td>
                       <span className="tp-rowtoggle">{openId === r.id ? <ChevronDown size={14} /> : <ChevronRight size={14} />}</span>
                       <div className="tp-mono" title={r.unit_id}>{r.unit_id}</div>
@@ -127,7 +187,7 @@ const RecordsTab: React.FC<Props> = ({ jobId, files, refreshKey }) => {
                     <td>{r.test_path ? <span className="tp-mono tp-filepath" title={r.test_path}>{r.test_path}</span> : <span className="tp-dash">—</span>}</td>
                   </tr>
                   {openId === r.id && (
-                    <tr><td colSpan={4}><RecordDetailBox jobId={jobId} recordId={r.id} /></td></tr>
+                    <tr><td colSpan={canSelect ? 5 : 4}><RecordDetailBox jobId={jobId} recordId={r.id} /></td></tr>
                   )}
                   </React.Fragment>
                 ))}

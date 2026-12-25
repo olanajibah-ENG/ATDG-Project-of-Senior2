@@ -26,6 +26,7 @@ import type {
   RecordDetail,
   RecordStatus,
   RecordsResponse,
+  SubsetRun,
   TestLevel,
   TestRecord,
 } from '../types/tests';
@@ -146,8 +147,8 @@ export function normalizePlan(raw: unknown): PlanResponse {
     return [
       {
         group_id: g.group_id,
-        entry: str(g.entry) ?? '',
-        members: arr(g.members).filter((x): x is string => typeof x === 'string'),
+        entry: str(g.entry_unit_id) ?? str(g.entry) ?? '',
+        members: arr(g.member_unit_ids ?? g.members).filter((x): x is string => typeof x === 'string'),
         depth: typeof g.depth === 'number' ? g.depth : undefined,
         size: typeof g.size === 'number' ? g.size : undefined,
         mock: arr(g.mock).map((m) => (isObj(m) ? str(m.target) : str(m))).filter((x): x is string => !!x),
@@ -188,6 +189,12 @@ export function normalizeRecords(raw: unknown): RecordsResponse {
         test_path: str(x.test_path) ?? null,
         executed: typeof x.executed === 'boolean' ? x.executed : undefined,
         attempts_used: typeof x.attempts_used === 'number' ? x.attempts_used : undefined,
+        ...(typeof x.group_id === 'string' ? {
+          group_id: x.group_id,
+          entry_unit_id: str(x.entry_unit_id),
+          member_unit_ids: arr(x.member_unit_ids).filter((m): m is string => typeof m === 'string'),
+          covered_unit_ids: arr(x.covered_unit_ids).filter((m): m is string => typeof m === 'string'),
+        } : {}),
       },
     ];
   });
@@ -235,13 +242,42 @@ export function normalizeRecordDetail(raw: unknown): RecordDetail {
     executed: typeof r.executed === 'boolean' ? r.executed : undefined,
     attempts_used: typeof r.attempts_used === 'number' ? r.attempts_used : undefined,
     reason_detail: str(r.reason_detail) ?? null,
-    attempts: arr(r.attempts),
-    explanation: str(r.explanation) ?? null,
+    attempts: arr(r.attempts).filter(isObj) as RecordDetail['attempts'],
+    explanation: isObj(r.explanation) ? (r.explanation as RecordDetail['explanation']) : str(r.explanation) ?? null,
     test_code: str(r.test_code) ?? null,
     notice: str(r.notice),
     run: run
       ? { run_id: str(run.run_id), exit_code: typeof run.exit_code === 'number' ? run.exit_code : null, duration_s: typeof run.duration_s === 'number' ? run.duration_s : null, output: str(run.output) ?? null }
       : null,
     model: str(r.model) ?? null,
+  };
+}
+
+// ── POST /jobs/{id}/cancel/ ─────────────────────────────────────────────────
+export function normalizeCancel(raw: unknown, jobId: string): { job_id: string; status: string; cancel_requested_at?: string } {
+  const r = isObj(raw) ? raw : {};
+  return { job_id: str(r.job_id) ?? jobId, status: str(r.status) ?? 'running', cancel_requested_at: str(r.cancel_requested_at) };
+}
+
+// ── POST|GET /jobs/{id}/runs/ ───────────────────────────────────────────────
+export function normalizeSubsetRun(raw: unknown): SubsetRun {
+  const r = isObj(raw) ? raw : {};
+  const res = isObj(r.results) ? r.results : null;
+  const err = isObj(r.error) ? r.error : null;
+  return {
+    run_id: String(r.run_id ?? ''),
+    mode: str(r.mode) ?? 'subset',
+    record_ids: arr(r.record_ids).filter((x): x is string => typeof x === 'string'),
+    status: str(r.status) ?? 'queued',
+    results: res
+      ? {
+          records: arr(res.records).filter(isObj).map((x) => ({
+            record_id: String(x.record_id ?? ''),
+            test_sha256: String(x.test_sha256 ?? ''),
+            passed: num(x.passed), failed: num(x.failed), errors: num(x.errors), skipped: num(x.skipped),
+          })),
+        }
+      : null,
+    error: err ? { code: str(err.code) ?? 'error', message: str(err.message) ?? '' } : null,
   };
 }

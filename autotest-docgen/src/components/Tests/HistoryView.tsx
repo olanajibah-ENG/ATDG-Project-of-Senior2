@@ -8,7 +8,7 @@
  * "Open by job ID" also works for jobs that are not in the list (e.g. a reviewer opening a shared id).
  */
 import React, { useState } from 'react';
-import { ChevronRight, History, Loader2, Play } from 'lucide-react';
+import { ChevronRight, History, LineChart, Loader2, Play } from 'lucide-react';
 import { testsApi } from '../../services/testsApi.service';
 import { useJobResource } from '../../hooks/useTestJob';
 import { useTestsT } from '../../locales/testsTranslations';
@@ -22,9 +22,10 @@ interface Props {
   canGenerate: boolean;
   onOpen: (jobId: string) => void;
   onNewRun: () => void;
+  onCoverage: () => void;
 }
 
-const HistoryView: React.FC<Props> = ({ project, canGenerate, onOpen, onNewRun }) => {
+const HistoryView: React.FC<Props> = ({ project, canGenerate, onOpen, onNewRun, onCoverage }) => {
   const { t, language } = useTestsT();
   const [reload, setReload] = useState(0);
   const [manualId, setManualId] = useState('');
@@ -36,6 +37,9 @@ const HistoryView: React.FC<Props> = ({ project, canGenerate, onOpen, onNewRun }
     <div className="tp-history">
       <div className="tp-history-head">
         <p className="tp-muted tp-intro">{t('history.subtitle')}</p>
+        <button type="button" className="tp-btn tp-btn--ghost tp-btn--sm" onClick={onCoverage}>
+          <LineChart size={14} />{t('cov.open')}
+        </button>
         {canGenerate && items.length > 0 && (
           <button type="button" className="tp-btn tp-btn--primary tp-btn--sm" onClick={onNewRun}>
             <Play size={14} />{t('history.new')}

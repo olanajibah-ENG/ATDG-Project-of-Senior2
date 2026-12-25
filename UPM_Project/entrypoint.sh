@@ -53,7 +53,7 @@ python manage.py collectstatic --noinput
 
 if [ -n "$CELERY_WORKER" ]; then
     echo "Starting Celery worker..."
-    exec celery -A UPM_Project.celery_app worker --loglevel=info
+    exec celery -A UPM_Project.celery_app worker --loglevel=info -Q celery,uploads
 else
     echo "Starting server..."
     # ✅ workers زدناها من 2 لـ 4 — كل worker يعالج طلب مستقل

@@ -55,6 +55,21 @@ class FakeCollection:
         self.docs.append(doc)
         return _Inserted(doc["_id"])
 
+    def update_one(self, query, update, upsert=False):
+        row = next((d for d in self.docs if _matches(d, query)), None)
+        if row is None and upsert:
+            row = dict(query)
+            self.docs.append(row)
+        if row is not None:
+            for key, value in update.get("$max", {}).items():
+                row[key] = max(row.get(key, value), value)
+
+    def find_one_and_update(self, query, update, return_document=None):
+        row = next(d for d in self.docs if _matches(d, query))
+        for key, value in update.get("$inc", {}).items():
+            row[key] = row.get(key, 0) + value
+        return dict(row)
+
     def find(self, query=None, projection=None, sort=None):
         rows = [dict(d) for d in self.docs if _matches(d, query or {})]
         for key, direction in reversed(sort or []):
@@ -383,3 +398,79 @@ def test_test_generation_never_reads_a_deleted_or_older_file(db):
     assert course["file_id"] == next(f["file_id"] for f in r2.data["files"] if f["filepath"] == "demo/course.py")
     old = MongoAnalysisReader(db=db).files_of_version(PROJECT, 1)                       # v1 untouched
     assert len(old) == 3 and course["file_id"] not in {f["file_id"] for f in old}
+
+def test_scm_source_replays_same_version_and_shares_numbering_with_manual_upload(db, settings):
+    from uuid import uuid4
+    project_id = str(uuid4())
+    settings.SERVICE_API_KEY = "fixture-service-key"
+    request_data = {
+        "project_id": project_id, "project_name": "scm-demo", "commit_sha": "a" * 40,
+        "files": [{"path": "module.py", "content": "def value(): return 1"}],
+    }
+
+    def source(data):
+        return folder_upload.ScmSourceView.as_view()(
+            factory.post("/internal/f4/source/", data, format="json",
+                         HTTP_X_API_KEY="fixture-service-key")
+        )
+
+    first = source(request_data)
+    assert first.status_code == 201
+    assert first.data["commit_sha"] == "a" * 40
+    assert first.data["version_number"] == 1
+    replay = source(request_data)
+    assert replay.status_code == 200
+    assert replay.data["source_manifest_id"] == first.data["source_manifest_id"]
+    conflict = source({**request_data, "files": [{"path": "module.py", "content": "def value(): return 2"}]})
+    assert conflict.status_code == 409
+    next_head = source({**request_data, "commit_sha": "b" * 40})
+    assert next_head.status_code == 201
+    assert next_head.data["version_number"] == 2
+
+    upload_data = {
+        "project_name": "scm-demo", "upm_project_id": project_id,
+        "files": [SimpleUploadedFile("manual.py", b"def manual(): return 3")],
+    }
+    manual = folder_upload.FolderUploadView.as_view()(factory.post("/x", upload_data, format="multipart"))
+    assert manual.status_code == 201
+    assert manual.data["version_number"] == 3
+    assert source(request_data).data["version_number"] == 1
+
+
+def test_scm_source_has_bounded_body_limit_independent_of_public_upload(db, settings):
+    from uuid import uuid4
+
+    settings.SERVICE_API_KEY = "fixture-service-key"
+    settings.DATA_UPLOAD_MAX_MEMORY_SIZE = 64
+    settings.F4_MAX_SOURCE_REQUEST_BYTES = 1024
+    payload = {"project_id": str(uuid4()), "project_name": "scm-demo", "commit_sha": "a" * 40,
+               "files": [{"path": "module.py", "content": "# " + "x" * 200}]}
+
+    def submit(data, key="fixture-service-key"):
+        return folder_upload.ScmSourceView.as_view()(factory.post(
+            "/internal/f4/source/", data, format="json", HTTP_X_API_KEY=key))
+
+    response = submit(payload)
+    assert response.status_code == 201
+    assert len(response.data["files"]) == 1
+    oversized = {**payload, "commit_sha": "b" * 40,
+                 "files": [{"path": "module.py", "content": "# " + "x" * 2000}]}
+    assert submit(oversized, "invalid-key").status_code == 403
+    rejected = submit(oversized)
+    assert rejected.status_code == 413
+    assert rejected.data["code"] == "source_request_too_large"
+    assert len(db[folder_upload.PROJECT_VERSIONS_COLLECTION].docs) == 1
+
+
+def test_scm_readiness_waits_for_required_python_analysis_only(db, settings, monkeypatch):
+    python_id, js_id = ObjectId(), ObjectId()
+    files = db[settings.CODE_FILES_COLLECTION]
+    files.insert_one({"_id": python_id, "filepath": "module.py", "file_type": "python", "analysis_status": "COMPLETED"})
+    files.insert_one({"_id": js_id, "filepath": "app.js", "file_type": "javascript", "analysis_status": "FAILED"})
+    db[settings.ANALYSIS_RESULTS_COLLECTION].insert_one({"code_file_id": python_id, "class_diagram_data": {}})
+    monkeypatch.setattr(folder_upload.ScmSourceView, "_recover_unfinished_analysis", lambda db, docs: None)
+    document = {"_id": ObjectId(), "project_id": PROJECT, "commit": "a" * 40, "version_number": 1,
+                "file_ids": [str(python_id), str(js_id)], "files": []}
+    assert folder_upload.ScmSourceView._source_response(db, document)["analysis_ready"] is True
+    files.docs[0]["analysis_status"] = "FAILED"
+    assert folder_upload.ScmSourceView._source_response(db, document)["analysis_ready"] is False

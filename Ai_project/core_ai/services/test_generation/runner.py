@@ -97,6 +97,9 @@ def run_pass(job_id, repo, reader, request_analysis, now, max_wait_seconds=600,
         if entry["path"] in no_unit_paths:
             entry["status"], entry["reason"] = FileStatus.SKIPPED, SkipReason.NO_UNITS
 
+    if job.get("f4_candidates") is not None:
+        from core_ai.services.test_generation.generation import planned_work_items
+        plan["work_items_count"] = len(planned_work_items({**job, "plan": plan}))
     fields = {"files": files, "plan": plan, "progress": _progress(plan), "gate": gate_state}
     if waiting:
         fields.update(status=JobStatus.RUNNING, stage=JobStage.WAITING_ANALYSIS, error=None)

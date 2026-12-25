@@ -12,7 +12,7 @@ import zipfile
 import logging
 import re
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from bson import ObjectId
 from django.conf import settings
@@ -21,7 +21,7 @@ from django.utils.decorators import method_decorator
 from rest_framework import status
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from rest_framework.parsers import MultiPartParser, FormParser
+from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.permissions import AllowAny
 from rest_framework.authentication import SessionAuthentication, BasicAuthentication
 
@@ -29,6 +29,9 @@ from core_ai.mongo_utils import get_mongo_db, save_to_gridfs
 from core_ai.models.codefile import CodeFile
 from core_ai.celery_tasks.analyze_task import analyze_code_file_task
 from core_ai.services import project_versioning
+from core_ai.services.version_reservations import reserve_number, reserve_scm_version
+from core_ai.permissions import IsServiceToService
+from pymongo.errors import DuplicateKeyError
 
 logger = logging.getLogger(__name__)
 
@@ -150,9 +153,12 @@ class FolderUploadView(APIView):
             if risk:
                 return Response(self._mass_deletion_body(risk), status=status.HTTP_409_CONFLICT)
 
+        version_number = reserve_number(db, upm_project_id, version_number - 1)
         try:
             file_ids_list, skipped = self._save_files(
-                db, files_data, upm_project_id, project_name, version_number, request
+                db, files_data, upm_project_id, project_name, version_number,
+                user_email=request.user.email if request.user.is_authenticated else request.data.get('user_email'),
+                user_name=request.user.username if request.user.is_authenticated else None,
             )
         except Exception as e:
             logger.error(f"[FOLDER-UPLOAD] Save error: {e}")
@@ -367,14 +373,11 @@ class FolderUploadView(APIView):
         return result
 
     # ── Save Files ─────────────────────────────────────────────────────────────
-    def _save_files(self, db, files_data, project_id, project_name, version_number, request):
+    def _save_files(self, db, files_data, project_id, project_name, version_number, *, user_email=None, user_name=None):
         collection          = db[settings.CODE_FILES_COLLECTION]
         analysis_collection = db[settings.ANALYSIS_RESULTS_COLLECTION]
         files_list          = []
         skipped             = 0
-        user_email = request.user.email if request.user.is_authenticated else request.data.get('user_email')
-        user_name  = request.user.username if request.user.is_authenticated else None
-
         for filepath, file_content in files_data:
             try:
                 file_info = self._save_single_file(
@@ -456,3 +459,160 @@ class FolderUploadView(APIView):
             "file_type":      file_type,
             "version_number": version_number,  # الإصدار الحالي
         }
+
+
+class ScmSourceView(FolderUploadView):
+    """Internal immutable full-source upload for F4. Never calls the legacy sync path."""
+
+    authentication_classes = []
+    permission_classes = [IsServiceToService]
+    parser_classes = [JSONParser]
+
+    def post(self, request):
+        from pathlib import PurePosixPath
+        from core_ai.services.affected_tests.publication import canonical_digest
+
+        # Service authentication has already run. Bound this endpoint independently
+        # of Django's smaller default request-body limit used by public uploads.
+        if (request.content_type or "").split(";", 1)[0].strip().lower() != "application/json":
+            return Response({"code": "unsupported_media_type"}, status=415)
+        limit = settings.F4_MAX_SOURCE_REQUEST_BYTES
+        try:
+            declared_size = int(request.META.get("CONTENT_LENGTH") or 0)
+            if declared_size < 0:
+                return Response({"code": "invalid_request"}, status=400)
+            if declared_size > limit:
+                return Response({"code": "source_request_too_large"}, status=413)
+            raw = request.read(limit + 1)
+            if len(raw) > limit:
+                return Response({"code": "source_request_too_large"}, status=413)
+            data = json.loads(raw.decode("utf-8"))
+        except (ValueError, UnicodeError, OSError):
+            return Response({"code": "invalid_request"}, status=400)
+        if not isinstance(data, dict):
+            return Response({"code": "invalid_request"}, status=400)
+        project_id = data.get("project_id")
+        project_name = data.get("project_name")
+        commit_sha = data.get("commit_sha")
+        files = data.get("files")
+        if not isinstance(project_id, str) or not isinstance(project_name, str) or not project_name:
+            return Response({"code": "invalid_request"}, status=400)
+        if not isinstance(commit_sha, str) or not re.fullmatch(r"[a-f0-9]{40}", commit_sha) or not isinstance(files, list):
+            return Response({"code": "invalid_request"}, status=400)
+        try:
+            uuid.UUID(project_id)
+        except (ValueError, AttributeError):
+            return Response({"code": "invalid_request"}, status=400)
+
+        source = {}
+        for item in files:
+            if not isinstance(item, dict) or not isinstance(item.get("path"), str) or not isinstance(item.get("content"), str):
+                return Response({"code": "invalid_request"}, status=400)
+            path = item["path"]
+            parsed = PurePosixPath(path)
+            if not path or parsed.is_absolute() or ".." in parsed.parts or "\\" in path or str(parsed) != path or path in source:
+                return Response({"code": "invalid_request"}, status=400)
+            source[path] = item["content"]
+        digest = canonical_digest(source)
+        db = get_mongo_db()
+        if db is None:
+            return Response({"code": "source_unavailable"}, status=503)
+        next_version, previous = self._get_next_version(db, project_id)
+        try:
+            reservation = reserve_scm_version(db, project_id, commit_sha, digest, next_version - 1)
+        except ValueError:
+            return Response({"code": "source_conflict"}, status=409)
+        version = reservation["version_number"]
+        collection = db[PROJECT_VERSIONS_COLLECTION]
+        existing = collection.find_one({"_id": reservation["version_id"]})
+        if existing:
+            return Response(self._source_response(db, existing), status=200)
+
+        # Keep all source files used by the existing F1 readers and sandbox.
+        selected = [(path, content) for path, content in sorted(source.items())
+                    if os.path.splitext(path)[1].lower() in SUPPORTED_EXTENSIONS or is_support_file(path)]
+        try:
+            entries, skipped = self._save_files(db, selected, project_id, project_name, version)
+            if skipped:
+                return Response({"code": "source_unavailable"}, status=503)
+            built = project_versioning.build_version(previous, entries, project_versioning.FULL)
+            counts = built["counts"]
+            document = {
+                "_id": reservation["version_id"], "project_id": project_id, "project_name": project_name,
+                "version_number": version, "commit": commit_sha, "source_digest": digest,
+                "upload_mode": project_versioning.FULL, "file_ids": built["file_ids"],
+                "file_changes": built["file_changes"], **counts, "created_at": datetime.utcnow(),
+            }
+            try:
+                collection.insert_one(document)
+            except DuplicateKeyError:
+                document = collection.find_one({"_id": reservation["version_id"]})
+            return Response(self._source_response(db, document), status=201)
+        except Exception:
+            logger.exception("F4 pinned source upload failed")
+            return Response({"code": "source_unavailable"}, status=503)
+
+    def get(self, request):
+        project_id = request.query_params.get("project_id")
+        commit_sha = request.query_params.get("commit_sha", "")
+        if not project_id or not re.fullmatch(r"[a-f0-9]{40}", commit_sha):
+            return Response({"code": "invalid_request"}, status=400)
+        db = get_mongo_db()
+        if db is None:
+            return Response({"code": "source_unavailable"}, status=503)
+        document = db[PROJECT_VERSIONS_COLLECTION].find_one({"project_id": project_id, "commit": commit_sha})
+        if not document:
+            return Response({"code": "source_not_found"}, status=404)
+        return Response(self._source_response(db, document))
+
+    @staticmethod
+    def _source_response(db, document):
+        from core_ai.services.affected_tests.impact_adapter import requires_analysis
+
+        file_ids = [ObjectId(fid) for fid in document["file_ids"]]
+        docs = list(db[settings.CODE_FILES_COLLECTION].find({"_id": {"$in": file_ids}}))
+        results = db[settings.ANALYSIS_RESULTS_COLLECTION]
+        ScmSourceView._recover_unfinished_analysis(db, docs)
+        ready = len(docs) == len(file_ids) and all(
+            row.get("analysis_status") == "COMPLETED"
+            and results.find_one({"code_file_id": row["_id"]}, {"_id": 1}) is not None
+            for row in docs if requires_analysis(row.get("file_type"), row.get("filepath"))
+        )
+        return {
+            "project_id": document["project_id"], "commit_sha": document["commit"],
+            "version_number": document["version_number"], "source_manifest_id": str(document["_id"]),
+            "source_ready": True, "analysis_ready": ready,
+            "files": project_versioning.visible_files(document) or [],
+        }
+
+
+    @staticmethod
+    def _recover_unfinished_analysis(db, docs):
+        # Bounded retry for an analysis task lost after upload. A fresh queued or
+        # running task is given time to complete before a duplicate is scheduled.
+        now = datetime.utcnow()
+        for doc in docs:
+            if doc.get("file_type") == "support" or doc.get("analysis_status") == "COMPLETED":
+                continue
+            last_job = db[settings.ANALYSIS_JOBS_COLLECTION].find_one(
+                {"code_file_id": doc["_id"]}, sort=[("started_at", -1)]
+            )
+            started = (last_job or {}).get("started_at") or doc.get("uploaded_at")
+            if started is None:
+                started = doc["_id"].generation_time.replace(tzinfo=None)
+            retry_at = doc.get("f4_analysis_retry_at") or started
+            if retry_at.tzinfo is not None:
+                retry_at = retry_at.replace(tzinfo=None)
+            delay = timedelta(minutes=20 if doc.get("analysis_status") == "IN_PROGRESS" else 5)
+            if now - retry_at < delay or doc.get("f4_analysis_retries", 0) >= 3:
+                continue
+            acquired = db[settings.CODE_FILES_COLLECTION].update_one(
+                {"_id": doc["_id"], "analysis_status": doc.get("analysis_status"),
+                 "f4_analysis_retry_at": doc.get("f4_analysis_retry_at")},
+                {"$set": {"f4_analysis_retry_at": now}, "$inc": {"f4_analysis_retries": 1}},
+            )
+            if acquired.modified_count:
+                try:
+                    analyze_code_file_task.delay(str(doc["_id"]))
+                except Exception:
+                    logger.exception("F4 analysis redispatch failed for %s", doc["_id"])

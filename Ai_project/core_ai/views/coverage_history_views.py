@@ -10,18 +10,19 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from core_ai import api_errors as errors
 from core_ai.authentication import UpmJWTAuthentication
 from core_ai.services.coverage_history.coverage_repository import CoverageRepository
-from core_ai.services.coverage_history.membership import (
+from core_ai.services.upm_project_access import (
     MembershipUnavailable,
     ProjectMembershipVerifier,
     UpmProjectMembershipVerifier,
+    get_project_access,
 )
-from core_ai.services.test_generation import errors, project_access
 
 
 def get_membership_verifier() -> ProjectMembershipVerifier:
-    return UpmProjectMembershipVerifier(project_access.get_project_access().status_of)
+    return UpmProjectMembershipVerifier(get_project_access().status_of)
 
 
 def _read_bound(params, name):
@@ -59,6 +60,9 @@ def _serialize_history_point(snapshot):
     }
     if snapshot.get("commit") is not None:
         point["commit"] = snapshot["commit"]
+    for name in ("affected_run_id", "publishing_attempt", "provenance"):
+        if name in snapshot:
+            point[name] = snapshot[name]
     return point
 
 
@@ -98,6 +102,10 @@ def _compare_files(baseline, target):
             "line_delta": line_delta,
             "branch_delta": branch_delta,
             "status": status,
+            **({"before_provenance": before[path]["provenance"]}
+               if path in before and "provenance" in before[path] else {}),
+            **({"after_provenance": after[path]["provenance"]}
+               if path in after and "provenance" in after[path] else {}),
         })
 
     return summary, files
@@ -136,14 +144,26 @@ class CoverageHistoryView(CoverageApiView):
 
         # A supplied source is an exact filter. Unknown sources return an empty list.
         source = request.query_params.get("source")
+        affected_unavailable = False
         try:
-            history = CoverageRepository.from_settings().list_history(
-                project_id, from_time=from_time, to_time=to_time, source=source,
-            )
+            repo = CoverageRepository.from_settings()
+            try:
+                history = repo.list_history(project_id, from_time=from_time, to_time=to_time, source=source)
+            except errors.ApiError as exc:
+                if source is not None or exc.code != "affected_control_unavailable":
+                    raise
+                history = repo.list_history(project_id, from_time=from_time, to_time=to_time, source="manual")
+                affected_unavailable = True
         except PyMongoError as exc:
             raise errors.service_unavailable("Could not read the coverage database.") from exc
 
-        return Response([_serialize_history_point(snapshot) for snapshot in history])
+        points = [_serialize_history_point(snapshot) for snapshot in history]
+        if request.query_params.get("include_availability") == "true":
+            return Response({"points": points, "affected_unavailable": affected_unavailable})
+        response = Response(points)
+        if affected_unavailable:
+            response["X-Affected-Unavailable"] = "true"
+        return response
 
 
 class CoverageSnapshotDetailView(CoverageApiView):
@@ -162,6 +182,7 @@ class CoverageSnapshotDetailView(CoverageApiView):
                 "path": entry["file"],
                 "line_pct": entry.get("line_pct"),
                 "branch_pct": entry.get("branch_pct"),
+                **({"provenance": entry["provenance"]} if "provenance" in entry else {}),
             }
             for entry in (snapshot.get("files") or [])
         ]

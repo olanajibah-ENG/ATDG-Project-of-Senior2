@@ -1,15 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import {
   FileText, Eye, BarChart3, TrendingUp,
-  LogOut, CheckCircle, Clock, AlertCircle,
-  Activity, Send, Star, MessageSquare, Sun, Moon,
-  Menu, X, Shield, Lock
+  LogOut, CheckCircle, Clock,
+  Activity, Star, MessageSquare, Sun, Moon,
+  Menu, X, Lock, LineChart
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import extendedApiService, {
-  type ExplanationEvaluationRequest
-} from '../services/extendedApi.service';
 import apiClient from '../services/apiClient';
+import QuotaMeter from './QuotaMeter';
+import ReviewerCoverageModal from './Tests/ReviewerCoverageModal';
 import { type StatsData, type EvalStatsData } from './ReviewerDashboard/types';
 import './ReviewerDashboard.css';
 import '../Dashboard-Modern.css';
@@ -24,17 +23,7 @@ interface ExplanationEvaluation {
     };
   };
 }
-// New evaluation history API shape
-interface EvalLayerScores {
-  ast_cross_check?: number; completeness?: number;
-  llm_judge?: number; human_review?: number;
-}
-interface EvalDetail {
-  final_score: number; final_percentage: number; verdict: string;
-  evaluated_at: string; layer_scores: EvalLayerScores;
-}
 interface NotifyAdminForm { title: string; message: string; related_id: string; related_type: string; }
-interface EvaluationForm { explanation_id: string; rating: number; feedback: string; }
 
 // ─── New interfaces for real API tabs ────────────────────────────────────────
 interface RawAnalysisResult {
@@ -46,10 +35,6 @@ interface RawJob {
   id: string; _id?: string; code_file_id: string; status: string;
   created_at: string; started_at?: string; completed_at?: string | null;
   error_message?: string | null;
-}
-interface ExplanationDetail {
-  id: string; explanation_id: string; content: string; exp_type: string;
-  created_at: string; evaluation?: any;
 }
 interface RawExplanation {
   _id: string; analysis_id: string; explanation_type: string; created_at: string;
@@ -94,10 +79,12 @@ const ReviewerDashboard: React.FC = () => {
   const [generatedFiles, setGeneratedFiles] = useState<RawGeneratedFile[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [tabLoading, setTabLoading] = useState(false);
-  const [detailModal, setDetailModal] = useState<{ type: string; data: any } | null>(null);
+  const [, setDetailModal] = useState<{ type: string; data: any } | null>(null);
+  const [coverageOpen, setCoverageOpen] = useState(false); // Test Coverage History popup (project list -> coverage)
+  const [coverageProjectId, setCoverageProjectId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'results' | 'jobs' | 'explanations' | 'files' | 'stats' | 'evaluations'>('results');
-  const [showNotifyAdmin, setShowNotifyAdmin] = useState(false);
-  const [notifyForm, setNotifyForm] = useState<NotifyAdminForm>({ title: '', message: '', related_id: '', related_type: '' });
+  const [, setShowNotifyAdmin] = useState(false);
+  const [, setNotifyForm] = useState<NotifyAdminForm>({ title: '', message: '', related_id: '', related_type: '' });
   const [statsData, setStatsData] = useState<StatsData | null>(null);
   const [evalStats, setEvalStats] = useState<EvalStatsData | null>(null);
   const [evaluationHistory, setEvaluationHistory] = useState<ExplanationEvaluation[]>([]);
@@ -121,7 +108,7 @@ const ReviewerDashboard: React.FC = () => {
     throughput_24h: 42, avg_processing_time_ms: 350, avg_queue_time_ms: 120,
     active_tasks: 3, total_explanations: 15, reserved_tasks: 2, retried_tasks: 0, celery_status: 'healthy',
     duration_by_language: { python: { avg_duration_ms: 320, count: 8 }, java: { avg_duration_ms: 580, count: 4 }, javascript: { avg_duration_ms: 210, count: 6 }, csharp: { avg_duration_ms: 440, count: 2 } },
-    error_classification: { Security: 3, Logic: 7, Style: 12, Performance: 5 }, total_failed: 27,
+    error_classification: { SyntaxError: 3, TimeoutError: 7, MemoryError: 2, AIModelError: 12, Unknown: 3 }, total_failed: 27,
     size_distribution: { under_50KB: 8, '50_to_200KB': 5, over_200KB: 2 },
     generated_files: { markdown: { count: 6, avg_size_bytes: 3800, max_size_bytes: 5200, total_downloads: 9 }, pdf: { count: 9, avg_size_bytes: 58000, max_size_bytes: 72000, total_downloads: 14 } },
     verifier_by_type: { high_level: { total: 8, verifier_success: 6, verifier_fallbacks: 2, fallback_rate_percent: 25 }, low_level: { total: 5, verifier_success: 4, verifier_fallbacks: 1, fallback_rate_percent: 20 } },
@@ -151,7 +138,8 @@ const ReviewerDashboard: React.FC = () => {
         celery_status: celery.status ?? 'unknown',
         total_explanations: overall.total_explanations ?? 0,
         duration_by_language: perf.duration_by_language ?? {},
-        error_classification: errorCls ?? {},
+        // the back end nests the counts: { total_failed, error_classification: { SyntaxError: n, ... } }
+        error_classification: (errorCls as any)?.error_classification ?? {},
         total_failed: (errorCls as any)?.total_failed ?? 0,
         size_distribution: files.size_distribution ?? { under_50KB: 0, '50_to_200KB': 0, over_200KB: 0 },
         generated_files: files.generated_files ?? {},
@@ -289,6 +277,7 @@ const ReviewerDashboard: React.FC = () => {
           </div>
         </div>
         <div className="rd-topbar-right">
+          <QuotaMeter />
           <button onClick={() => setIsDark(d => !d)} className="unified-theme-toggle" title="Toggle theme">
             {isDark ? <Sun width={16} height={16} style={{ color: '#f59e0b' }} /> : <Moon width={16} height={16} style={{ color: '#764ba2' }} />}
           </button>
@@ -315,6 +304,13 @@ const ReviewerDashboard: React.FC = () => {
               <span>{label}</span>
             </button>
           ))}
+          <button
+            onClick={() => { setCoverageProjectId(null); setCoverageOpen(true); }}
+            className={`rd-nav-item${coverageOpen ? ' active' : ''}`}
+          >
+            <LineChart size={18} />
+            <span>Test Coverage History</span>
+          </button>
         </nav>
 
         <div className="rd-sidebar-footer">
@@ -493,9 +489,9 @@ const ReviewerDashboard: React.FC = () => {
             </div>
             <div className="rd-card">
               <div className="px-6 py-4 border-b flex justify-between items-center">
-                <h2 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
+                <h2 className={`text-lg font-semibold ${isDark ? 'text-gray-100' : 'text-gray-900'} flex items-center gap-2`}>
                   <Activity className="w-5 h-5 text-indigo-500" />AI Tasks
-                  <span className="text-xs font-normal text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">{aiTasks.length}</span>
+                  <span className={`text-xs font-normal ${isDark ? 'text-gray-300 bg-white/10' : 'text-gray-600 bg-gray-100'} px-2 py-0.5 rounded-full`}>{aiTasks.length}</span>
                 </h2>
               </div>
               <div className="overflow-x-auto">
@@ -537,6 +533,8 @@ const ReviewerDashboard: React.FC = () => {
           </div>
         )}
 
+        {(coverageOpen || coverageProjectId) && <ReviewerCoverageModal key={coverageProjectId || 'list'} projectId={coverageProjectId} onClose={() => { setCoverageOpen(false); setCoverageProjectId(null); }} />}
+
         {/* ── Generated Files Tab ── */}
         {activeTab === 'files' && (
           <div className="rd-card">
@@ -555,11 +553,11 @@ const ReviewerDashboard: React.FC = () => {
                   <tbody className="divide-y divide-gray-50">
                     {generatedFiles.map(f => (
                       <tr key={f._id} className={isDark ? 'hover:bg-gray-700 transition-colors' : 'hover:bg-green-50/40 transition-colors'}>
-                        <td className="px-4 py-3"><div className="flex items-center gap-2"><span className="text-base">{f.file_type === 'pdf' ? '📕' : '📄'}</span><span className="text-xs font-medium text-gray-700 max-w-xs truncate" title={f.filename}>{f.filename}</span></div></td>
+                        <td className="px-4 py-3"><div className="flex items-center gap-2"><span className="text-base">{f.file_type === 'pdf' ? '📕' : '📄'}</span><span className={`text-xs font-medium ${isDark ? 'text-gray-200' : 'text-gray-700'} max-w-xs truncate`} title={f.filename}>{f.filename}</span></div></td>
                         <td className="px-4 py-3"><span className={`px-2 py-1 rounded text-xs font-bold uppercase ${f.file_type === 'pdf' ? 'bg-red-100 text-red-700' : 'bg-blue-100 text-blue-700'}`}>{f.file_type}</span></td>
                         <td className="px-4 py-3 text-xs text-gray-500">{f.file_size ? (f.file_size / 1024).toFixed(1) + ' KB' : '—'}</td>
                         <td className="px-4 py-3"><code className="text-xs text-gray-400" title={f.analysis_id ?? ''}>{f.analysis_id ? String(f.analysis_id).slice(-10) : '—'}</code></td>
-                        <td className="px-4 py-3"><code className="text-xs text-gray-400" title={f.project_id ?? ''}>{f.project_id ? String(f.project_id).slice(-10) : '—'}</code></td>
+                        <td className="px-4 py-3"><div className="flex items-center gap-2"><code className="text-xs text-gray-400" title={f.project_id ?? ''}>{f.project_id ? String(f.project_id).slice(-10) : '—'}</code>{f.project_id && <button type="button" onClick={() => setCoverageProjectId(String(f.project_id))} className="flex items-center gap-1 px-2 py-1 bg-green-500 text-white rounded-lg hover:bg-green-600 text-xs font-medium transition" title="Coverage of this project"><BarChart3 className="w-3 h-3" />Coverage</button>}</div></td>
                         <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">{f.created_at ? new Date(f.created_at).toLocaleString() : '—'}</td>
                         <td className="px-4 py-3"><span className="flex items-center gap-1 text-xs font-bold text-green-600"><svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>{f.downloaded_count ?? 0}</span></td>
                         <td className="px-4 py-3">
@@ -642,7 +640,7 @@ const ReviewerDashboard: React.FC = () => {
               <h2 className={`text-lg font-semibold flex items-center gap-2 ${isDark ? 'text-gray-100' : 'text-gray-900'}`}>
                 <Star className="w-5 h-5 text-yellow-500" />
                 Evaluation History
-                <span className="text-xs font-normal text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">{evaluationHistory.length}</span>
+                <span className={`text-xs font-normal ${isDark ? 'text-gray-300 bg-white/10' : 'text-gray-600 bg-gray-100'} px-2 py-0.5 rounded-full`}>{evaluationHistory.length}</span>
               </h2>
               <span className={`text-xs ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
                 {evaluationHistory.filter(e => e.evaluation !== null).length} evaluated · {evaluationHistory.filter(e => e.evaluation === null).length} pending

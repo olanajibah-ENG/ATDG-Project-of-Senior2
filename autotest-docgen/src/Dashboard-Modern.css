@@ -394,7 +394,7 @@ html:has(.dashboard.dark) {
   width: 26px;
   height: 26px;
   border-radius: 6px;
-  background: linear-gradient(135deg, var(--uds-secondary) 0%, var(--uds-primary) 100%);
+  background: linear-gradient(135deg, #0e7490 0%, var(--uds-primary) 100%);
   color: white;
   display: flex;
   align-items: center;
@@ -1315,7 +1315,7 @@ html:has(.dashboard.dark) {
 }
 
 .action-edit:hover {
-  background: linear-gradient(135deg, var(--uds-secondary), var(--uds-primary));
+  background: linear-gradient(135deg, #0e7490, var(--uds-primary));
   color: white;
   border-color: transparent;
   box-shadow: 0 4px 14px rgba(var(--uds-secondary-rgb), 0.35);

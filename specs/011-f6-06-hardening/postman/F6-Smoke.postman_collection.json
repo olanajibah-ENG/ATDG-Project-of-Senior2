@@ -1,0 +1,207 @@
+{
+  "info": {
+    "name": "F6 Smoke Acceptance",
+    "description": "Feature 6 (Frontend UI Testing) Smoke path acceptance collection. Covers run creation, listing, run detail with artifacts, artifact downloads, and error contracts (401/404/410/429/503). Requires a UPM-issued Bearer JWT and a project_id the user owns.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://127.0.0.1:8000" },
+    { "key": "project_id", "value": "" },
+    { "key": "run_id", "value": "" },
+    { "key": "artifact_id", "value": "" },
+    { "key": "token", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "01 - Create run (smoke, crawl_depth=1)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 202', () => pm.response.to.have.status(202));",
+              "const body = pm.response.json();",
+              "pm.test('run_id present', () => pm.expect(body.run_id).to.match(/^fr_/));",
+              "pm.collectionVariables.set('run_id', body.run_id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/analysis/tests/projects/{{project_id}}/frontend-runs",
+          "host": ["{{base_url}}"],
+          "path": ["api", "analysis", "tests", "projects", "{{project_id}}", "frontend-runs"]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_url\": \"https://books.toscrape.com/\",\n  \"configuration\": { \"mode\": \"smoke\", \"crawl_depth\": 1, \"max_pages\": 4 }\n}"
+        }
+      }
+    },
+    {
+      "name": "02 - List runs",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('results array', () => pm.expect(body.results || body).to.be.an('array'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": {
+          "raw": "{{base_url}}/api/analysis/tests/projects/{{project_id}}/frontend-runs",
+          "host": ["{{base_url}}"],
+          "path": ["api", "analysis", "tests", "projects", "{{project_id}}", "frontend-runs"]
+        }
+      }
+    },
+    {
+      "name": "03 - Get run (poll until terminal)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('status is terminal', () => pm.expect(['completed','completed_with_issues','failed','environment_error','cancelled']).to.include(body.status));",
+              "pm.test('artifacts array present', () => pm.expect(body.artifacts).to.be.an('array'));",
+              "pm.test('artifacts_expired flag', () => pm.expect(body.artifacts_expired).to.eql(false));",
+              "if (body.artifacts && body.artifacts.length) {",
+              "  pm.collectionVariables.set('artifact_id', body.artifacts[0].id);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": {
+          "raw": "{{base_url}}/api/analysis/tests/projects/{{project_id}}/frontend-runs/{{run_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "analysis", "tests", "projects", "{{project_id}}", "frontend-runs", "{{run_id}}"]
+        }
+      }
+    },
+    {
+      "name": "04 - Download artifact",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 200', () => pm.response.to.have.status(200));",
+              "pm.test('nosniff header', () => pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": {
+          "raw": "{{base_url}}/api/analysis/tests/projects/{{project_id}}/frontend-runs/{{run_id}}/artifacts/{{artifact_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "analysis", "tests", "projects", "{{project_id}}", "frontend-runs", "{{run_id}}", "artifacts", "{{artifact_id}}"]
+        }
+      }
+    },
+    {
+      "name": "05 - SSRF: private IP rejected",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 400', () => pm.response.to.have.status(400));",
+              "pm.test('validation_error', () => pm.expect(pm.response.json().error.code).to.eql('validation_error'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/analysis/tests/projects/{{project_id}}/frontend-runs",
+          "host": ["{{base_url}}"],
+          "path": ["api", "analysis", "tests", "projects", "{{project_id}}", "frontend-runs"]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_url\": \"http://169.254.169.254/latest/meta-data\",\n  \"configuration\": {}\n}"
+        }
+      }
+    },
+    {
+      "name": "06 - Unauthorized (no token)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 401', () => pm.response.to.have.status(401));",
+              "pm.test('unauthorized code', () => pm.expect(pm.response.json().error.code).to.eql('unauthorized'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/analysis/tests/projects/{{project_id}}/frontend-runs/{{run_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "analysis", "tests", "projects", "{{project_id}}", "frontend-runs", "{{run_id}}"]
+        }
+      }
+    },
+    {
+      "name": "07 - Unknown run -> 404",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 404', () => pm.response.to.have.status(404));",
+              "pm.test('not_found code', () => pm.expect(pm.response.json().error.code).to.eql('not_found'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": {
+          "raw": "{{base_url}}/api/analysis/tests/projects/{{project_id}}/frontend-runs/fr_000000000000",
+          "host": ["{{base_url}}"],
+          "path": ["api", "analysis", "tests", "projects", "{{project_id}}", "frontend-runs", "fr_000000000000"]
+        }
+      }
+    }
+  ]
+}

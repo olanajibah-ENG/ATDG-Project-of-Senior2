@@ -103,7 +103,7 @@
     align-items: center;
     gap: 4px;
     padding: 6px 10px;
-    background: linear-gradient(135deg, var(--uds-secondary) 0%, var(--uds-primary) 100%);
+    background: linear-gradient(135deg, #0e7490 0%, var(--uds-primary) 100%);
     color: white;
     border: none;
     border-radius: 6px;

@@ -2,132 +2,96 @@ import React, { useState, useRef, useEffect, type ChangeEvent } from 'react';
 import { Camera, X, Save, User, GraduationCap, MapPin, BookOpen, Calendar, Trash2 } from 'lucide-react';
 import { useToast } from '../Toast/Toast';
 
+import { formatApiError } from '../../services/api.service';
+import { type ProfileFields, type useAccountProfile } from './useAccountProfile';
+
 interface ProfileModalProps {
     isOpen: boolean;
     onClose: () => void;
-    user: any;
-    onSave: (profileData: any) => void;
-    isLoading: boolean;
+    account: ReturnType<typeof useAccountProfile>;
 }
 
-const ProfileModal: React.FC<ProfileModalProps> = ({
-    isOpen,
-    onClose,
-    user,
-    onSave,
-    isLoading
-}) => {
+const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose, account }) => {
     const { showToast } = useToast();
-    const [profileData, setProfileData] = useState({
-        firstName: user?.firstName || user?.username || '',
-        lastName: user?.lastName || '',
-        email: user?.email || '',
-        studentId: user?.studentId || '',
-        university: user?.university || '',
-        major: user?.major || '',
-        academicYear: user?.academicYear || '',
-        profileImage: user?.profileImage || null
+    const { profile, photo } = account;
+    const [profileData, setProfileData] = useState<ProfileFields>({
+        firstName: '', lastName: '', studentId: '', university: '', major: '', academicYear: '',
     });
-
-    const [previewImage, setPreviewImage] = useState<string | null>(null);
+    const [photoChange, setPhotoChange] = useState<File | null>();
+    const [localPreview, setLocalPreview] = useState<string | null>(null);
+    const [isLoading, setIsLoading] = useState(false);
+    const [saveError, setSaveError] = useState('');
     const fileInputRef = useRef<HTMLInputElement>(null);
 
-    // Load saved profile data when modal opens or user changes
     useEffect(() => {
-        if (isOpen) {
-            // Get saved profile data from localStorage
-            const savedProfile = localStorage.getItem('userProfile');
-            let savedData: any = {};
-            if (savedProfile) {
-                try {
-                    savedData = JSON.parse(savedProfile);
-                } catch (error) {
-                    console.error('Error parsing saved profile data:', error);
-                }
-            }
+        if (!isOpen || !profile) return;
+        setProfileData({
+            firstName: profile.first_name,
+            lastName: profile.last_name,
+            studentId: profile.student_id,
+            university: profile.university,
+            major: profile.major,
+            academicYear: profile.academic_year,
+        });
+        setPhotoChange(undefined);
+        setSaveError('');
+    }, [isOpen, profile]);
 
-            // Merge user data with saved data, prioritizing saved data
-            setProfileData({
-                firstName: savedData.firstName || user?.firstName || user?.username || '',
-                lastName: savedData.lastName || user?.lastName || '',
-                email: user?.email || '',
-                studentId: savedData.studentId || user?.studentId || '',
-                university: savedData.university || user?.university || '',
-                major: savedData.major || user?.major || '',
-                academicYear: savedData.academicYear || user?.academicYear || '',
-                profileImage: savedData.profileImage || user?.profileImage || null
-            });
-
-            // Set preview image if available and valid
-            if (savedData.profileImage) {
-                if (typeof savedData.profileImage === 'string') {
-                    setPreviewImage(savedData.profileImage);
-                }
-            } else if (user?.profileImage) {
-                if (typeof user.profileImage === 'string') {
-                    setPreviewImage(user.profileImage);
-                }
-            }
+    useEffect(() => {
+        if (!isOpen || !photoChange) {
+            setLocalPreview(null);
+            return;
         }
-    }, [isOpen, user]);
+        const url = URL.createObjectURL(photoChange);
+        setLocalPreview(url);
+        return () => URL.revokeObjectURL(url);
+    }, [isOpen, photoChange]);
 
-    const handleInputChange = (e: ChangeEvent<HTMLInputElement> | any) => {
+    const previewImage = photoChange === undefined ? photo : photoChange ? localPreview : null;
+    const close = () => { if (!isLoading) onClose(); };
+
+    const handleInputChange = (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
         const { name, value } = e.target;
-        setProfileData(prev => ({
-            ...prev,
-            [name]: value
-        }));
+        setProfileData(prev => ({ ...prev, [name]: value }));
     };
 
     const handleImageChange = (e: ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
-        if (file) {
-            if (file.size > 5 * 1024 * 1024) { // 5MB limit
-                showToast({ type: 'warning', title: 'حجم الصورة كبير', message: 'Image size should be less than 5MB' });
-                return;
-            }
-
-            const reader = new FileReader();
-            reader.onloadend = () => {
-                const result = reader.result as string;
-                setPreviewImage(result);
-                setProfileData(prev => ({
-                    ...prev,
-                    profileImage: result // Save as base64 string
-                }));
-            };
-            reader.readAsDataURL(file);
+        e.target.value = '';
+        if (!file) return;
+        if (file.size > 768 * 1024) {
+            showToast({ type: 'warning', title: 'Image too large', message: 'Choose a photo up to 768 KiB.' });
+            return;
         }
+        setPhotoChange(file);
     };
 
-    const handleImageUpload = () => {
-        fileInputRef.current?.click();
-    };
-
-    const handleDeletePhoto = () => {
-        setPreviewImage(null);
-        setProfileData(prev => ({
-            ...prev,
-            profileImage: null
-        }));
-    };
-
-    const handleSubmit = (e: React.FormEvent) => {
+    const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        onSave(profileData);
+        if (!profile || isLoading) return;
+        setIsLoading(true);
+        setSaveError('');
+        try {
+            await account.save(profileData, photoChange);
+            onClose();
+        } catch (error) {
+            setSaveError(formatApiError(error));
+        } finally {
+            setIsLoading(false);
+        }
     };
 
     if (!isOpen) return null;
 
     return (
-        <div className="modal-overlay" onClick={onClose}>
+        <div className="modal-overlay" onClick={close}>
             <div className="modal-content profile-modal" onClick={(e) => e.stopPropagation()}>
                 {/* Header */}
                 <div className="profile-modal-header">
                     <h2>Profile Settings</h2>
                     <button
                         className="close-btn"
-                        onClick={onClose}
+                        onClick={close}
                         title="Close"
                     >
                         <X size={24} />
@@ -135,6 +99,14 @@ const ProfileModal: React.FC<ProfileModalProps> = ({
                 </div>
 
                 <form onSubmit={handleSubmit} className="profile-form">
+                    {account.loadError && (
+                        <div role="alert">
+                            {account.loadError}{' '}
+                            <button type="button" onClick={account.reload}>Retry</button>
+                        </div>
+                    )}
+                    {!profile && !account.loadError && <p role="status">Loading profile…</p>}
+                    {saveError && <p role="alert">{saveError}</p>}
                     {/* Profile Image Section */}
                     <div className="profile-image-section">
                         <div className="profile-image-container">
@@ -142,12 +114,6 @@ const ProfileModal: React.FC<ProfileModalProps> = ({
                                 {previewImage ? (
                                     <img
                                         src={previewImage}
-                                        alt="Profile"
-                                        className="profile-image"
-                                    />
-                                ) : profileData.profileImage ? (
-                                    <img
-                                        src={profileData.profileImage}
                                         alt="Profile"
                                         className="profile-image"
                                     />
@@ -161,18 +127,20 @@ const ProfileModal: React.FC<ProfileModalProps> = ({
                                 <button
                                     type="button"
                                     className="upload-photo-btn"
-                                    onClick={handleImageUpload}
+                                    onClick={() => fileInputRef.current?.click()}
+                                    disabled={!profile || isLoading}
                                     title="Upload new photo"
                                 >
                                     <Camera size={20} />
                                     Upload new photo
                                 </button>
                                 {/* Show delete button when there's any image (preview, current, or user profile image) */}
-                                {(previewImage || profileData.profileImage || user?.profileImage) && (
+                                {(photoChange !== null && (previewImage || profile?.photo_url)) && (
                                     <button
                                         type="button"
                                         className="delete-photo-btn"
-                                        onClick={handleDeletePhoto}
+                                        onClick={() => setPhotoChange(null)}
+                                        disabled={!profile || isLoading}
                                         title="Delete photo"
                                     >
                                         <Trash2 size={20} />
@@ -183,7 +151,7 @@ const ProfileModal: React.FC<ProfileModalProps> = ({
                             <input
                                 ref={fileInputRef}
                                 type="file"
-                                accept="image/*"
+                                accept="image/jpeg,image/png,image/webp"
                                 onChange={handleImageChange}
                                 style={{ display: 'none' }}
                             />
@@ -205,7 +173,7 @@ const ProfileModal: React.FC<ProfileModalProps> = ({
                                     name="firstName"
                                     value={profileData.firstName}
                                     onChange={handleInputChange}
-                                    required
+                                    maxLength={150}
                                     placeholder="Enter your first name"
                                 />
                             </div>
@@ -220,7 +188,7 @@ const ProfileModal: React.FC<ProfileModalProps> = ({
                                     name="lastName"
                                     value={profileData.lastName}
                                     onChange={handleInputChange}
-                                    required
+                                    maxLength={150}
                                     placeholder="Enter your last name"
                                 />
                             </div>
@@ -234,7 +202,7 @@ const ProfileModal: React.FC<ProfileModalProps> = ({
                                 type="email"
                                 id="email"
                                 name="email"
-                                value={profileData.email}
+                                value={profile?.email ?? ''}
                                 readOnly
                                 className="readonly-input"
                                 placeholder="your.email@example.com"
@@ -340,7 +308,7 @@ const ProfileModal: React.FC<ProfileModalProps> = ({
                         <button
                             type="button"
                             className="btn-secondary"
-                            onClick={onClose}
+                            onClick={close}
                             disabled={isLoading}
                         >
                             Cancel
@@ -348,7 +316,7 @@ const ProfileModal: React.FC<ProfileModalProps> = ({
                         <button
                             type="submit"
                             className="btn-primary"
-                            disabled={isLoading}
+                            disabled={!profile || isLoading}
                         >
                             {isLoading ? (
                                 <>

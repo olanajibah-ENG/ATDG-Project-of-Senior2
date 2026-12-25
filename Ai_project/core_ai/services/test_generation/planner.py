@@ -26,6 +26,9 @@ def build_plan(ready_files, skipped_files, levels, project_graph=None):
     → ({units, skipped, work_items_count}, no_unit_paths)
     """
     units, skipped, no_unit_paths = [], [], []
+    edge_skips = []
+    outgoing = queries.index_calls(project_graph) if project_graph else {}
+    unit_ids = {node["id"] for node in project_graph["nodes"] if node.get("type") in queries.UNIT_TYPES} if project_graph else set()
     for entry in sorted(skipped_files, key=lambda s: s["path"]):
         skipped.append({"path": entry["path"], "reason": entry["reason"]})
 
@@ -36,22 +39,37 @@ def build_plan(ready_files, skipped_files, levels, project_graph=None):
         for unit in file_units:
             unit = dict(unit)
             unit.pop("line", None)
-            unit["callees"] = queries.callees(project_graph, unit["id"]) if project_graph else []
-            unit["externals"] = queries.externals(project_graph, unit["id"]) if project_graph else []
+            unit_graph = {"edges": outgoing.get(unit["id"], ())}
+            unit["callees"] = queries.callees(unit_graph, unit["id"], unit_ids=unit_ids)
+            unit["externals"] = queries.externals(unit_graph, unit["id"])
             if Level.EDGE in levels:
                 _, entry = python_adapter.find_entry(analysis, unit["id"])
                 hints, reason = edge_hints((entry or {}).get("body"))
-                if reason and levels == [Level.EDGE]:
-                    skipped.append({"path": path, "unit": unit["id"], "reason": reason})
-                    continue
+                if reason:
+                    skip = {"path": path, "unit": unit["id"], "reason": reason}
+                    if levels == [Level.EDGE]:
+                        skipped.append(skip)
+                        continue
+                    edge_skips.append(skip)
                 unit["edge_hints"] = hints
             units.append(unit)
         skipped.extend(file_skips)
 
-    groups = []
+    groups, integration_skips = [], []
     if Level.INTEGRATION in levels and project_graph:
         groups, integration_skips = plan_groups(project_graph, units, dict(ready_files))
         skipped.extend(integration_skips)
-    plan = {"units": units, "skipped": skipped, "integration_groups": groups}
-    plan["work_items_count"] = sum(1 for _ in work_items(plan, levels))
+
+    plan = {"units": units, "skipped": skipped, "integration_groups": groups, "level_skips": []}
+    items = list(work_items(plan, levels))
+    planned_units = {unit["id"] for unit, _ in items}
+    skipped_units = {skip["unit"] for skip in skipped if "unit" in skip}
+    for skip in edge_skips:
+        unit_id = skip["unit"]
+        if unit_id in planned_units or unit_id in skipped_units:
+            plan["level_skips"].append({"level": Level.EDGE, **skip})
+        else:
+            skipped.append(skip)
+            skipped_units.add(unit_id)
+    plan["work_items_count"] = len(items)
     return plan, no_unit_paths

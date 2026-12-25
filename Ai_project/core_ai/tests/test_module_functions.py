@@ -65,6 +65,51 @@ def test_python_module_functions_extracted():
     assert funcs["_helper"]["visibility"] == "protected"
 
 
+def test_dependency_graph_handles_lambda_expression_bodies():
+    code = """
+def calculate():
+    return sorted([2, 1], key=lambda value: abs(value))
+
+class Store:
+    def get(self):
+        return calculate()
+"""
+    processor = PythonProcessor()
+    parsed = processor.parse_source_code(code)
+    graph = processor.generate_dependency_graph_data(parsed, processor.extract_features(parsed))
+    nodes = {node["id"]: node["type"] for node in graph["nodes"]}
+    assert nodes["calculate"] == "function"
+    assert nodes["Store.get"] == "method"
+    assert "get" not in nodes
+
+
+def test_empty_source_can_complete_analysis_without_testable_units():
+    from core_ai.language_processors.generic_processor import GenericProcessor
+    from core_ai.services.project_analyzer import ProjectAnalyzer
+
+    result = ProjectAnalyzer(GenericProcessor("text")).analyze_code("")
+    assert result["features_extracted"]["num_functions"] == 0
+    assert result["class_diagram_data"]["classes"] == []
+
+
+@pytest.mark.parametrize("language,source", [
+    ("javascript", "function value() { return 7; }"),
+    ("typescript", "function value(): number { return 7; }"),
+])
+def test_tree_sitter_analysis_can_be_stored_in_mongo(language, source):
+    from bson import BSON
+    from core_ai.language_processors.tree_sitter_processor import TreeSitterProcessor
+    from core_ai.services.project_analyzer import ProjectAnalyzer
+
+    processor = TreeSitterProcessor(language)
+    if not processor._ready:
+        pytest.skip(f"tree-sitter {language} is unavailable")
+    result = ProjectAnalyzer(processor).analyze_code(source)
+    assert BSON.decode(BSON.encode(result))["ast_structure"]["code_content"] == source
+    assert result["ast_structure"]["ast_tree"]["node_type"] == "program"
+    assert result["class_diagram_data"]["module_functions"][0]["name"] == "value"
+
+
 def test_class_diagram_unchanged_for_frontend():
     # الدوال المستقلة بمفتاح منفصل؛ "classes" نفسها ما تغيّرت
     data = py_data(PY)

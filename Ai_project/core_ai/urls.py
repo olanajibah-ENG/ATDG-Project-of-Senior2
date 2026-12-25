@@ -26,7 +26,8 @@ from core_ai.views.evaluation_views import (
     submit_human_review,
     get_all_explanations_with_evaluations
 )
-from core_ai.views.folder_upload import FolderUploadView
+from core_ai.views.folder_upload import FolderUploadView, ScmSourceView
+from core_ai.views.affected_views import AffectedHandoffView, AffectedRunsView, AffectedRunDetailView, AffectedImpactView, AffectedSummaryView
 from core_ai.views.dependency_graph_view import dependency_graph_view
 from core_ai.views.context_view import cross_file_context_view
 from core_ai.views.quota_views import QuotaMeView
@@ -40,6 +41,15 @@ from core_ai.views.conflict_views import (
     ConflictStatusView,
     ConflictResultView,
     ConflictHistoryView,
+)
+
+# ── Frontend UI Testing Views (F6) ─────────────────────────────────────
+from core_ai.views.frontend_test_views import (
+    AiScenarioSuggestView,
+    CreateRunView,
+    ListRunsView,
+    GetRunView,
+    GetArtifactView,
 )
 
 # ── Test Generation Views (Feature 1) ────────────────────────────────
@@ -69,6 +79,12 @@ router.register(r'analysis-results', AnalysisResultViewSet, basename='analysis-r
 router.register(r'ai-explanations',  AIExplanationViewSet,  basename='ai_explanations')
 
 urlpatterns = [
+    path("internal/f4/source/", ScmSourceView.as_view(), name="f4-scm-source"),
+    path("internal/affected-runs/", AffectedHandoffView.as_view(), name="f4-affected-handoff"),
+    path("internal/f4/summary/", AffectedSummaryView.as_view(), name="f4-summary-internal"),
+    path("tests/projects/<str:project_id>/affected-runs/", AffectedRunsView.as_view(), name="f4-runs"),
+    path("tests/projects/<str:project_id>/affected-runs/<str:run_id>/", AffectedRunDetailView.as_view(), name="f4-run-detail"),
+    path("tests/projects/<str:project_id>/impact/", AffectedImpactView.as_view(), name="f4-impact"),
     path('quota/me/', QuotaMeView.as_view(), name='quota-me'),
     # ── Analysis ────────────────────────────────────────────────────────────
     path('analyze/',                  start_analysis,  name='start-analysis'),
@@ -134,4 +150,14 @@ urlpatterns = [
     path('tests/projects/<str:project_id>/coverage/history/', CoverageHistoryView.as_view(), name='coverage-history'),
     path('tests/projects/<str:project_id>/coverage/compare/', CoverageCompareView.as_view(), name='coverage-compare'),
     path('tests/projects/<str:project_id>/coverage/<str:snapshot_id>/', CoverageSnapshotDetailView.as_view(), name='coverage-snapshot-detail'),
+    # ── Frontend UI Testing (F6) — Spec 01: API Foundation ─────────────────────
+    path('tests/projects/<uuid:project_id>/frontend-runs/',                          CreateRunView.as_view(),   name='f6-create-run'),
+    path('tests/projects/<uuid:project_id>/frontend-runs/',                          ListRunsView.as_view(),    name='f6-list-runs'),
+    path('tests/projects/<uuid:project_id>/frontend-runs/<str:run_id>/',               GetRunView.as_view(),      name='f6-get-run'),
+    path('tests/projects/<uuid:project_id>/frontend-runs/<str:run_id>/artifacts/<str:artifact_id>/', GetArtifactView.as_view(), name='f6-get-artifact'),
+    path('tests/projects/<uuid:project_id>/frontend-runs',                           CreateRunView.as_view(),   name='f6-create-run-no-slash'),
+    path('tests/projects/<uuid:project_id>/frontend-runs',                           ListRunsView.as_view(),    name='f6-list-runs-no-slash'),
+
+    # ── Frontend UI Testing (F6) — Spec 08: AI Scenario Assist ────────────────────
+    path('tests/projects/<uuid:project_id>/ai-scenario-suggestions/',                AiScenarioSuggestView.as_view(), name='f6-ai-scenario-suggestions'),
 ]

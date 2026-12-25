@@ -7,6 +7,7 @@ from django.db import models
 from django.utils import timezone
 
 QUOTA_THRESHOLD = "QUOTA_THRESHOLD"
+F4_AFFECTED_SUMMARY = "F4_AFFECTED_SUMMARY"
 
 class Notification(models.Model):
     """
@@ -26,6 +27,7 @@ class Notification(models.Model):
         ('CUSTOM', 'Custom Notification'),
         ('REVIEWER_ALERT', 'Reviewer Alert'),
         (QUOTA_THRESHOLD, 'Quota Threshold'),
+        (F4_AFFECTED_SUMMARY, 'Affected Tests Summary'),
     ]
     
     PRIORITY_LEVELS = [
@@ -130,3 +132,14 @@ class QuotaAlertReceipt(models.Model):
                 name="unique_quota_alert_receipt",
             ),
         ]
+
+
+class F4NotificationReceipt(models.Model):
+    idempotency_key = models.CharField(max_length=128, unique=True)
+    payload_digest = models.CharField(max_length=64)
+    notification = models.ForeignKey(Notification, null=True, on_delete=models.SET_NULL)
+    delivery_status = models.CharField(max_length=16, default="pending", db_index=True)
+    sending_started_at = models.DateTimeField(null=True)
+    next_retry_at = models.DateTimeField(null=True)
+    send_attempts = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)

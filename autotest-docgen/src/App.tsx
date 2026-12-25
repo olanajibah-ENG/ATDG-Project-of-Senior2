@@ -25,6 +25,13 @@ const ProjectTestsPage = lazy(() => import('./ProjectTestsPage'));
 const ProjectCodesPage = lazy(() => import('./ProjectCodesPage'));
 const ProjectDocumentsPage = lazy(() => import('./ProjectDocumentsPage'));
 const NotificationsPage = lazy(() => import('./pages/NotificationsPage'));
+// Feature 6: frontend testing of a live website
+const FrontendProjectsPage = lazy(() => import('./FrontendProjectsPage'));
+const FrontendRunsPage = lazy(() => import('./FrontendRunsPage'));
+const FrontendRunDetailsPage = lazy(() => import('./FrontendRunDetailsPage'));
+const FrontendNewRunPage = lazy(() => import('./FrontendNewRunPage'));
+// Feature 5: AI quota (the user's own usage)
+const QuotaPage = lazy(() => import('./QuotaPage'));
 // يجب عليك إنشاء وإضافة ملفات الـ contextes هنا إذا كنت تستخدم useAuth
 
 // شاشة تحميل بسيطة تظهر لحظة تحميل أي صفحة (Suspense fallback)
@@ -79,6 +86,12 @@ function App() {
             <Route path="/dashboard/projects/:project_id/documents" element={<ProjectDocumentsPage />} />
             <Route path="/dashboard/projects/:project_id/tests" element={<ProjectTestsPage />} />
             <Route path="/notifications" element={<NotificationsPage />} />
+            {/* Feature 6: frontend tests (order does not matter: "new" is a fixed segment) */}
+            <Route path="/dashboard/ai-usage" element={<QuotaPage />} />
+            <Route path="/dashboard/frontend-tests" element={<FrontendProjectsPage />} />
+            <Route path="/dashboard/frontend-tests/new" element={<FrontendNewRunPage />} />
+            <Route path="/dashboard/frontend-tests/projects/:project_id" element={<FrontendRunsPage />} />
+            <Route path="/dashboard/frontend-tests/projects/:project_id/runs/:run_id" element={<FrontendRunDetailsPage />} />
             {/* يمكن إضافة مسارات أخرى هنا */}
           </Routes>
         </Suspense>

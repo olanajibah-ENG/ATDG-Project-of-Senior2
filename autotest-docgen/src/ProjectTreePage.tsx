@@ -9,6 +9,7 @@ import { AuthContext } from './context/AuthContext';
 import { useLanguage } from './context/LanguageContext';
 import NotificationBell from './components/NotificationBell';
 import ProfileModal from './components/ProfileModal/ProfileModal';
+import { useAccountProfile } from './components/ProfileModal/useAccountProfile';
 import ChangePasswordModal from './components/ChangePasswordModal/ChangePasswordModal';
 import SecurityModal from './components/SecurityModal/SecurityModal';
 import HelpModal from './components/HelpModal/HelpModal';
@@ -26,6 +27,10 @@ const ProjectTreePage: React.FC = () => {
   const { project_id } = useParams<{ project_id: string }>();
   const navigate = useNavigate();
   const { user, logout } = useContext(AuthContext);
+  const accountProfile = useAccountProfile(user?.id?.toString());
+  const accountAvatar = accountProfile.photo ? (
+      <img src={accountProfile.photo} alt="" style={{ width: '100%', height: '100%', borderRadius: 'inherit', objectFit: 'cover' }} />
+  ) : user?.username?.charAt(0).toUpperCase() || 'U';
   const { language, setLanguage } = useLanguage();
 
   // UI state
@@ -165,16 +170,16 @@ const ProjectTreePage: React.FC = () => {
 
           <div className="user-section">
             <button onClick={() => setShowUserDropdown(v => !v)} className="unified-theme-toggle">
-              <div className="user-avatar">{user?.username?.charAt(0).toUpperCase() || 'U'}</div>
+              <div className="user-avatar">{accountAvatar}</div>
             </button>
 
             {showUserDropdown && (
               <div className="user-dropdown show">
                 <div className="dropdown-header">
                   <div className="user-info">
-                    <div className="user-avatar">{user?.username?.charAt(0).toUpperCase() || 'U'}</div>
+                    <div className="user-avatar">{accountAvatar}</div>
                     <div>
-                      <div className="user-name">{user?.username || 'User'}</div>
+                      <div className="user-name">{accountProfile.profile?.full_name || user?.username || 'User'}</div>
                       <div className="user-email">{user?.email || ''}</div>
                     </div>
                   </div>
@@ -230,9 +235,9 @@ const ProjectTreePage: React.FC = () => {
 
         <div className="sidebar-footer">
           <div className="user-profile">
-            <div className="user-avatar">{user?.username?.charAt(0).toUpperCase() || 'U'}</div>
+            <div className="user-avatar">{accountAvatar}</div>
             <div className="user-details">
-              <div className="user-name">{user?.username || 'User'}</div>
+              <div className="user-name">{accountProfile.profile?.full_name || user?.username || 'User'}</div>
               <div className="user-role">{language === 'ar' ? 'طالب' : 'Student'}</div>
             </div>
           </div>
@@ -282,6 +287,7 @@ const ProjectTreePage: React.FC = () => {
                   selectedNodeId={selectedNode?.id || selectedNode?.filepath || null}
                   onSelectFile={handleSelectFile}
                   isDarkMode={isDarkMode}
+                  language={language}
                 />
               </div>
               <div className="ptp-viewer-col">
@@ -300,9 +306,7 @@ const ProjectTreePage: React.FC = () => {
       <ProfileModal
         isOpen={showProfileModal}
         onClose={() => setShowProfileModal(false)}
-        user={user}
-        onSave={() => setShowProfileModal(false)}
-        isLoading={false}
+        account={accountProfile}
       />
       <ChangePasswordModal
         isOpen={showChangePasswordModal}
