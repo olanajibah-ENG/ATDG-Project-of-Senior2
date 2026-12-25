@@ -11,6 +11,26 @@ import zipfile
 
 SMOKE = ["sympy__sympy-20442-43", "sympy__sympy-22005-21", "sympy__sympy-18621-185"]
 
+# Lite rows upload a single source file, so the sandbox has no manifests to derive
+# dependencies from. Pin the project release itself; preflight installs it into /deps.
+PIP_NAMES = {
+    "astropy/astropy": "astropy", "django/django": "Django",
+    "matplotlib/matplotlib": "matplotlib", "mwaskom/seaborn": "seaborn",
+    "pallets/flask": "Flask", "pydata/xarray": "xarray",
+    "pylint-dev/pylint": "pylint", "pytest-dev/pytest": "pytest",
+    "scikit-learn/scikit-learn": "scikit-learn", "sphinx-doc/sphinx": "Sphinx",
+    "sympy/sympy": "sympy",
+}
+PIP_VERSION_FIXES = {("pytest", "6.3"): "6.2.5"}   # no pytest 6.3 release on PyPI
+
+
+def lite_requirements(row):
+    name = PIP_NAMES.get(row["repo"])
+    if not name:
+        return None
+    version = PIP_VERSION_FIXES.get((name.lower(), row["version"]), row["version"])
+    return f"{name}=={version}"
+
 
 def atomic(path, value):
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -102,7 +122,8 @@ class Batch:
                 atomic(root / "chunk_manifest.json", manifest)
                 if row.get("done"):
                     atomic(root / "records_summary.json", [
-                        dict(unit_id=u, status=r["status"], reason_code=r["reason"], file=r["file"])
+                        dict(unit_id=u, status=r["status"], reason_code=r["reason"], file=r["file"],
+                             requests=r.get("requests", 0))
                         for c in row["chunks"] for u, r in c["results"].items()])
         atomic(self.path, self.state)
 
@@ -175,7 +196,8 @@ class Batch:
                 if not item.get("test_code"):
                     raise RuntimeError("Missing ready code")
                 atomic(self.out / rid / "units" / name, item["test_code"])
-            c["results"][uid] = dict(status=item["status"], reason=item.get("reason_code"), file=name)
+            c["results"][uid] = dict(status=item["status"], reason=item.get("reason_code"), file=name,
+                                     requests=item.get("provider_requests", 0))
             self.save()
         left = [u for u in pending if u not in c["results"]]
         c.update(active=False, done=not left)
@@ -270,6 +292,7 @@ class Local:
                       levels=["unit"], paths=[], files=[dict(f, status="pending", analysis_requests=0,
                                                              requested_at=None, reason=None) for f in selected.files])
         job.update(idempotency_key=key, lite_freeze=self.config, lite_plan_only=units is None,
+                   lite_requirements=lite_requirements(row),
                    skip_snapshot=True, max_model_requests=self.config["limit"])
         if units is not None:
             if previous:
@@ -302,6 +325,16 @@ class Local:
             return dict(result, definition_count=len(units), units=list(dict.fromkeys(u["id"] for u in units)))
         records = {r["unit_id"]: dict(r, unfinished=r["status"] in ("pending", "generated") or _repairable(r))
                    for r in get_record_repo().list(jid)}
+        try:
+            from core_ai.ai_engine.ledger import QuotaLedger
+            dispatched = {}
+            for entry in QuotaLedger().for_job(jid):
+                if entry.get("status") in ("ok", "provider_error") and entry.get("record_id"):
+                    dispatched[entry["record_id"]] = dispatched.get(entry["record_id"], 0) + 1
+        except Exception:
+            dispatched = {}
+        for r in records.values():
+            r["provider_requests"] = dispatched.get(r.get("record_id"), 0)
         for a in get_attempt_repo().list(jid):
             if a["purpose"] == "generate" and a.get("answer_text"):
                 records[a["unit_id"]]["raw"] = a["answer_text"]

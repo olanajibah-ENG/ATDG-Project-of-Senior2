@@ -68,13 +68,18 @@ def run_preflight_pass(job_id, *, jobs, records, envs, executor, reader, adapter
     except (ValueError, configparser.Error) as exc:
         text, warnings = None, [str(exc)]
         state["failure"] = ("install_failed", str(exc))
+    lite_reqs = (job.get("lite_requirements") or "").strip()
+    if lite_reqs:
+        text = (text + "\n" if text else "") + lite_reqs
     state["warnings"] = warnings
     volume = None
     outcome = "skipped"
     if text:
         manifests = {p: hashlib.sha256(v).hexdigest() for p, v in files.items()
                      if PurePosixPath(p).suffix in {".toml", ".cfg", ".txt"}}
-        key = hashlib.sha256(json.dumps([settings.TESTGEN_SANDBOX_IMAGE, manifests], sort_keys=True).encode()).hexdigest()
+        key = hashlib.sha256(json.dumps(
+            [settings.TESTGEN_SANDBOX_IMAGE, manifests, lite_reqs or None],
+            sort_keys=True).encode()).hexdigest()
         state["env_key"] = key
         cached = envs.get(key)
         age = (datetime.utcnow() - cached["updated_at"]).total_seconds() if cached else 0
