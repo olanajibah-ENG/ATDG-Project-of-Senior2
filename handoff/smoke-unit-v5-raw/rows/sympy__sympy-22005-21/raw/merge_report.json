@@ -1,0 +1,132 @@
+{
+  "arm": "raw",
+  "units_count": 4,
+  "units": 3,
+  "units_included": 3,
+  "units_excluded": 1,
+  "excluded_units": [
+    {
+      "unit_id": "sympy/solvers/polysys.py::solve_poly_system",
+      "classification": "syntax_error",
+      "detail": "invalid syntax"
+    }
+  ],
+  "units_deduped": 4,
+  "empty": false,
+  "skipped": 1,
+  "problems": [
+    "0000_00.py: syntax error (invalid syntax)"
+  ],
+  "warnings": [],
+  "tests": {
+    "test_solve_biquadratic__unit_1": "sympy/solvers/polysys.py::solve_biquadratic",
+    "test_solve_biquadratic__unit_2": "sympy/solvers/polysys.py::solve_biquadratic",
+    "test_solve_biquadratic__unit_3": "sympy/solvers/polysys.py::solve_biquadratic",
+    "test_solve_biquadratic__unit_4": "sympy/solvers/polysys.py::solve_biquadratic",
+    "test_solve_generic__unit_1": "sympy/solvers/polysys.py::solve_generic",
+    "test_solve_generic__unit_2": "sympy/solvers/polysys.py::solve_generic",
+    "test_solve_generic__unit_3": "sympy/solvers/polysys.py::solve_generic",
+    "test_solve_triangulated__unit_1": "sympy/solvers/polysys.py::solve_triangulated",
+    "test_solve_triangulated__unit_2": "sympy/solvers/polysys.py::solve_triangulated",
+    "test_solve_triangulated__unit_3": "sympy/solvers/polysys.py::solve_triangulated"
+  },
+  "renames": {},
+  "unplanned_units": [],
+  "ok": true,
+  "unit_source_map": {
+    "test_solve_biquadratic__unit_1": {
+      "unit_id": "sympy/solvers/polysys.py::solve_biquadratic",
+      "file": "0000_01.py",
+      "lines": [
+        11,
+        17
+      ]
+    },
+    "test_solve_biquadratic__unit_2": {
+      "unit_id": "sympy/solvers/polysys.py::solve_biquadratic",
+      "file": "0000_01.py",
+      "lines": [
+        20,
+        29
+      ]
+    },
+    "test_solve_biquadratic__unit_3": {
+      "unit_id": "sympy/solvers/polysys.py::solve_biquadratic",
+      "file": "0000_01.py",
+      "lines": [
+        32,
+        38
+      ]
+    },
+    "test_solve_biquadratic__unit_4": {
+      "unit_id": "sympy/solvers/polysys.py::solve_biquadratic",
+      "file": "0000_01.py",
+      "lines": [
+        41,
+        50
+      ]
+    },
+    "test_solve_generic__unit_1": {
+      "unit_id": "sympy/solvers/polysys.py::solve_generic",
+      "file": "0000_02.py",
+      "lines": [
+        57,
+        62
+      ]
+    },
+    "test_solve_generic__unit_2": {
+      "unit_id": "sympy/solvers/polysys.py::solve_generic",
+      "file": "0000_02.py",
+      "lines": [
+        64,
+        69
+      ]
+    },
+    "test_solve_generic__unit_3": {
+      "unit_id": "sympy/solvers/polysys.py::solve_generic",
+      "file": "0000_02.py",
+      "lines": [
+        71,
+        76
+      ]
+    },
+    "test_solve_triangulated__unit_1": {
+      "unit_id": "sympy/solvers/polysys.py::solve_triangulated",
+      "file": "0000_03.py",
+      "lines": [
+        80,
+        88
+      ]
+    },
+    "test_solve_triangulated__unit_2": {
+      "unit_id": "sympy/solvers/polysys.py::solve_triangulated",
+      "file": "0000_03.py",
+      "lines": [
+        91,
+        102
+      ]
+    },
+    "test_solve_triangulated__unit_3": {
+      "unit_id": "sympy/solvers/polysys.py::solve_triangulated",
+      "file": "0000_03.py",
+      "lines": [
+        105,
+        119
+      ]
+    }
+  },
+  "unit_line_ranges": {
+    "sympy/solvers/polysys.py::solve_biquadratic": [
+      4,
+      51
+    ],
+    "sympy/solvers/polysys.py::solve_generic": [
+      52,
+      77
+    ],
+    "sympy/solvers/polysys.py::solve_triangulated": [
+      78,
+      120
+    ]
+  }
+}

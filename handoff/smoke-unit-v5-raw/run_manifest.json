@@ -1,0 +1,19 @@
+{
+  "model": "nvidia/nemotron-3.5-lightning:free",
+  "provider": "https://openrouter.ai/api/v1/chat/completions",
+  "prompt": "unit-v5",
+  "default_prompt": "unit-v5",
+  "repair": "repair-v2",
+  "levels": [
+    "unit"
+  ],
+  "tag": "tgeval-lite-unit-v5-r2",
+  "context": "plain",
+  "limit": 30,
+  "repairs": 2,
+  "rounds": 2,
+  "max_tokens": 4000,
+  "dataset_sha256": "2691fb645f1975f7cb4dae53792f3fee407a519be0ff1993a3c66a224cc68fd6",
+  "owner": "6",
+  "raw_only": true
+}

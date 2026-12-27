@@ -1,0 +1,1229 @@
+{
+  "arm": "raw",
+  "units_count": 33,
+  "units": 30,
+  "units_included": 30,
+  "units_excluded": 3,
+  "excluded_units": [
+    {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.blocks",
+      "classification": "syntax_error",
+      "detail": "invalid syntax"
+    },
+    {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::bc_transpose",
+      "classification": "parse_error",
+      "detail": "empty extracted code block"
+    },
+    {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::reblock_2x2",
+      "classification": "syntax_error",
+      "detail": "invalid syntax"
+    }
+  ],
+  "units_deduped": 45,
+  "empty": false,
+  "skipped": 3,
+  "problems": [
+    "0000_14.py: syntax error (invalid syntax)",
+    "0001_10.py: empty extracted code block",
+    "0002_00.py: syntax error (invalid syntax)"
+  ],
+  "warnings": [
+    "0000_00.py: Ai_project\\lite-local\\results\\sympy__sympy-18621-185\\raw_units\\0000_00.py:4:1: 'sympy.matrices.immutable.ImmutableDenseMatrix' imported but unused",
+    "0000_02.py: Ai_project\\lite-local\\results\\sympy__sympy-18621-185\\raw_units\\0000_02.py:1:1: 'pytest' imported but unused",
+    "0000_03.py: Ai_project\\lite-local\\results\\sympy__sympy-18621-185\\raw_units\\0000_03.py:1:1: 'pytest' imported but unused",
+    "0000_05.py: Ai_project\\lite-local\\results\\sympy__sympy-18621-185\\raw_units\\0000_05.py:1:1: 'pytest' imported but unused",
+    "0000_06.py: Ai_project\\lite-local\\results\\sympy__sympy-18621-185\\raw_units\\0000_06.py:7:5: 'sympy.eye' imported but unused",
+    "0000_07.py: Ai_project\\lite-local\\results\\sympy__sympy-18621-185\\raw_units\\0000_07.py:1:1: 'pytest' imported but unused",
+    "0000_08.py: Ai_project\\lite-local\\results\\sympy__sympy-18621-185\\raw_units\\0000_08.py:1:1: 'pytest' imported but unused",
+    "0000_08.py: Ai_project\\lite-local\\results\\sympy__sympy-18621-185\\raw_units\\0000_08.py:3:1: 'sympy.abc.l' imported but unused",
+    "0000_10.py: Ai_project\\lite-local\\results\\sympy__sympy-18621-185\\raw_units\\0000_10.py:3:1: 'sympy.matrices.expressions.blockmatrix.BlockMatrix' imported but unused",
+    "0000_11.py: Ai_project\\lite-local\\results\\sympy__sympy-18621-185\\raw_units\\0000_11.py:1:1: 'pytest' imported but unused",
+    "0000_11.py: Ai_project\\lite-local\\results\\sympy__sympy-18621-185\\raw_units\\0000_11.py:3:1: 'sympy.Symbol' imported but unused",
+    "0000_13.py: Ai_project\\lite-local\\results\\sympy__sympy-18621-185\\raw_units\\0000_13.py:1:1: 'pytest' imported but unused",
+    "0001_02.py: Ai_project\\lite-local\\results\\sympy__sympy-18621-185\\raw_units\\0001_02.py:3:1: 'pytest' imported but unused",
+    "0001_03.py: Ai_project\\lite-local\\results\\sympy__sympy-18621-185\\raw_units\\0001_03.py:1:1: 'pytest' imported but unused",
+    "0001_04.py: Ai_project\\lite-local\\results\\sympy__sympy-18621-185\\raw_units\\0001_04.py:1:1: 'pytest' imported but unused",
+    "0001_05.py: Ai_project\\lite-local\\results\\sympy__sympy-18621-185\\raw_units\\0001_05.py:3:1: 'pytest' imported but unused",
+    "0001_07.py: Ai_project\\lite-local\\results\\sympy__sympy-18621-185\\raw_units\\0001_07.py:1:1: 'pytest' imported but unused",
+    "0001_07.py: Ai_project\\lite-local\\results\\sympy__sympy-18621-185\\raw_units\\0001_07.py:3:1: 'sympy.MatAdd' imported but unused",
+    "0001_07.py: Ai_project\\lite-local\\results\\sympy__sympy-18621-185\\raw_units\\0001_07.py:3:1: 'sympy.BlockDiagMatrix' imported but unused",
+    "0001_08.py: Ai_project\\lite-local\\results\\sympy__sympy-18621-185\\raw_units\\0001_08.py:4:1: 'sympy.Symbol' imported but unused",
+    "0001_09.py: Ai_project\\lite-local\\results\\sympy__sympy-18621-185\\raw_units\\0001_09.py:3:1: 'pytest' imported but unused",
+    "0001_09.py: Ai_project\\lite-local\\results\\sympy__sympy-18621-185\\raw_units\\0001_09.py:4:1: 'sympy.matrices.expressions.blockmatrix.MatMul' imported but unused",
+    "0001_09.py: Ai_project\\lite-local\\results\\sympy__sympy-18621-185\\raw_units\\0001_09.py:6:1: 'sympy.eye' imported but unused",
+    "0001_11.py: Ai_project\\lite-local\\results\\sympy__sympy-18621-185\\raw_units\\0001_11.py:37:5: 'sympy.matrices.expressions.blockmatrix.reblock_2x2' imported but unused",
+    "0001_11.py: Ai_project\\lite-local\\results\\sympy__sympy-18621-185\\raw_units\\0001_11.py:56:5: 'sympy.matrices.expressions.blockmatrix.blockinverse_1x1' imported but unused",
+    "0001_11.py: Ai_project\\lite-local\\results\\sympy__sympy-18621-185\\raw_units\\0001_11.py:5:1: 'sympy.eye' imported but unused",
+    "0001_12.py: Ai_project\\lite-local\\results\\sympy__sympy-18621-185\\raw_units\\0001_12.py:1:1: 'pytest' imported but unused",
+    "0001_13.py: Ai_project\\lite-local\\results\\sympy__sympy-18621-185\\raw_units\\0001_13.py:26:5: local variable 'e' is assigned to but never used",
+    "0001_14.py: Ai_project\\lite-local\\results\\sympy__sympy-18621-185\\raw_units\\0001_14.py:1:1: 'pytest' imported but unused",
+    "0002_02.py: Ai_project\\lite-local\\results\\sympy__sympy-18621-185\\raw_units\\0002_02.py:1:1: 'pytest' imported but unused",
+    "merged: Ai_project\\lite-local\\results\\merged_raw\\sympy__sympy-18621-185\\merged_test.py:878:5: local variable 'e' is assigned to but never used",
+    "merged: Ai_project\\lite-local\\results\\merged_raw\\sympy__sympy-18621-185\\merged_test.py:163:5: 'sympy.eye' imported but unused",
+    "merged: Ai_project\\lite-local\\results\\merged_raw\\sympy__sympy-18621-185\\merged_test.py:799:5: 'sympy.matrices.expressions.blockmatrix.reblock_2x2' imported but unused",
+    "merged: Ai_project\\lite-local\\results\\merged_raw\\sympy__sympy-18621-185\\merged_test.py:811:5: 'sympy.matrices.expressions.blockmatrix.blockinverse_1x1' imported but unused",
+    "merged: Ai_project\\lite-local\\results\\merged_raw\\sympy__sympy-18621-185\\merged_test.py:9:1: 'sympy.matrices.immutable.ImmutableDenseMatrix' imported but unused",
+    "merged: Ai_project\\lite-local\\results\\merged_raw\\sympy__sympy-18621-185\\merged_test.py:228:1: 'sympy.abc.l' imported but unused",
+    "merged: Ai_project\\lite-local\\results\\merged_raw\\sympy__sympy-18621-185\\merged_test.py:316:1: 'sympy.Symbol' imported but unused",
+    "merged: Ai_project\\lite-local\\results\\merged_raw\\sympy__sympy-18621-185\\merged_test.py:653:1: 'sympy.BlockDiagMatrix as BlockDiagMatrix__lite19' imported but unused",
+    "merged: Ai_project\\lite-local\\results\\merged_raw\\sympy__sympy-18621-185\\merged_test.py:737:1: 'sympy.matrices.expressions.blockmatrix.MatMul' imported but unused"
+  ],
+  "tests": {
+    "test_BlockMatrix___new____unit_1": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.__new__",
+    "test_BlockMatrix___new____unit_2": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.__new__",
+    "test_BlockMatrix___new____unit_3": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.__new__",
+    "test_BlockMatrix___new____unit_4": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.__new__",
+    "test_BlockMatrix_shape__unit_1": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.shape",
+    "test_BlockMatrix_blockshape__unit_1": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.blockshape",
+    "test_BlockMatrix_blockshape__unit_2": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.blockshape",
+    "test_BlockMatrix_blockshape__unit_3": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.blockshape",
+    "test_BlockMatrix_blocks__unit_1": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.blocks",
+    "test_BlockMatrix_blocks__unit_2": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.blocks",
+    "test_BlockMatrix_blocks__unit_3": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.blocks",
+    "test_BlockMatrix_rowblocksizes__unit_1": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.rowblocksizes",
+    "test_BlockMatrix_colblocksizes__unit_1": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.colblocksizes",
+    "test_BlockMatrix_colblocksizes__unit_2": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.colblocksizes",
+    "test_BlockMatrix_colblocksizes__unit_3": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.colblocksizes",
+    "test_BlockMatrix_structurally_equal__unit_1": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.structurally_equal",
+    "test_BlockMatrix_structurally_equal__unit_2": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.structurally_equal",
+    "test_BlockMatrix_structurally_equal__unit_3": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.structurally_equal",
+    "test_BlockMatrix_as_real_imag__unit_1": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.as_real_imag",
+    "test_BlockMatrix_as_real_imag__unit_2": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.as_real_imag",
+    "test_BlockMatrix_as_real_imag__unit_3": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.as_real_imag",
+    "test_BlockMatrix_transpose__unit_1": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.transpose",
+    "test_BlockMatrix_transpose__unit_2": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.transpose",
+    "test_BlockMatrix_transpose__unit_3": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.transpose",
+    "test_BlockMatrix_is_Identity__unit_1": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.is_Identity",
+    "test_BlockMatrix_is_Identity__unit_2": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.is_Identity",
+    "test_BlockMatrix_is_Identity__unit_3": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.is_Identity",
+    "test_BlockMatrix_is_Identity__unit_4": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.is_Identity",
+    "test_BlockMatrix_is_structurally_symmetric__unit_1": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.is_structurally_symmetric",
+    "test_BlockMatrix_is_structurally_symmetric__unit_2": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.is_structurally_symmetric",
+    "test_BlockMatrix_is_structurally_symmetric__unit_3": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.is_structurally_symmetric",
+    "test_BlockMatrix_is_structurally_symmetric__unit_4": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.is_structurally_symmetric",
+    "test_BlockMatrix_equals__unit_1": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.equals",
+    "test_BlockMatrix_equals__unit_2": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.equals",
+    "test_BlockMatrix_equals__unit_3": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.equals",
+    "test_BlockMatrix_equals__unit_4": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.equals",
+    "test_BlockDiagMatrix___new____unit_1": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.__new__",
+    "test_BlockDiagMatrix___new____unit_2": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.__new__",
+    "test_BlockDiagMatrix_diag__unit_1": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.diag",
+    "test_BlockDiagMatrix_diag__unit_2": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.diag",
+    "test_BlockDiagMatrix_diag__unit_3": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.diag",
+    "test_BlockDiagMatrix_shape__unit_1": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.shape",
+    "test_BlockDiagMatrix_shape__unit_2": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.shape",
+    "test_BlockDiagMatrix_shape__unit_3": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.shape",
+    "test_BlockDiagMatrix_blockshape__unit_1": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.blockshape",
+    "test_BlockDiagMatrix_blockshape__unit_2": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.blockshape",
+    "test_BlockDiagMatrix_blockshape__unit_3": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.blockshape",
+    "test_BlockDiagMatrix_blockshape__unit_4": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.blockshape",
+    "test_BlockDiagMatrix_rowblocksizes__unit_1": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.rowblocksizes",
+    "test_BlockDiagMatrix_rowblocksizes__unit_2": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.rowblocksizes",
+    "test_BlockDiagMatrix_rowblocksizes__unit_3": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.rowblocksizes",
+    "test_BlockDiagMatrix_colblocksizes__unit_1": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.colblocksizes",
+    "test_BlockDiagMatrix_colblocksizes__unit_2": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.colblocksizes",
+    "test_BlockDiagMatrix_colblocksizes__unit_3": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.colblocksizes",
+    "test_BlockDiagMatrix_colblocksizes__unit_4": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.colblocksizes",
+    "test_block_collapse__unit_1": "sympy/matrices/expressions/blockmatrix.py::block_collapse",
+    "test_block_collapse__unit_2": "sympy/matrices/expressions/blockmatrix.py::block_collapse",
+    "test_block_collapse__unit_3": "sympy/matrices/expressions/blockmatrix.py::block_collapse",
+    "test_bc_unpack__unit_1": "sympy/matrices/expressions/blockmatrix.py::bc_unpack",
+    "test_bc_unpack__unit_2": "sympy/matrices/expressions/blockmatrix.py::bc_unpack",
+    "test_bc_unpack__unit_3": "sympy/matrices/expressions/blockmatrix.py::bc_unpack",
+    "test_bc_matadd__unit_1": "sympy/matrices/expressions/blockmatrix.py::bc_matadd",
+    "test_bc_matadd__unit_2": "sympy/matrices/expressions/blockmatrix.py::bc_matadd",
+    "test_bc_matadd__unit_3": "sympy/matrices/expressions/blockmatrix.py::bc_matadd",
+    "test_bc_matadd__unit_4": "sympy/matrices/expressions/blockmatrix.py::bc_matadd",
+    "test_bc_block_plus_ident__unit_1": "sympy/matrices/expressions/blockmatrix.py::bc_block_plus_ident",
+    "test_bc_block_plus_ident__unit_2": "sympy/matrices/expressions/blockmatrix.py::bc_block_plus_ident",
+    "test_bc_block_plus_ident__unit_3": "sympy/matrices/expressions/blockmatrix.py::bc_block_plus_ident",
+    "test_bc_block_plus_ident__unit_4": "sympy/matrices/expressions/blockmatrix.py::bc_block_plus_ident",
+    "test_bc_dist__unit_1": "sympy/matrices/expressions/blockmatrix.py::bc_dist",
+    "test_bc_dist__unit_2": "sympy/matrices/expressions/blockmatrix.py::bc_dist",
+    "test_bc_dist__unit_3": "sympy/matrices/expressions/blockmatrix.py::bc_dist",
+    "test_bc_dist__unit_4": "sympy/matrices/expressions/blockmatrix.py::bc_dist",
+    "test_bc_matmul__unit_1": "sympy/matrices/expressions/blockmatrix.py::bc_matmul",
+    "test_bc_matmul__unit_2": "sympy/matrices/expressions/blockmatrix.py::bc_matmul",
+    "test_bc_matmul__unit_3": "sympy/matrices/expressions/blockmatrix.py::bc_matmul",
+    "test_bc_matmul__unit_4": "sympy/matrices/expressions/blockmatrix.py::bc_matmul",
+    "test_bc_inverse__unit_1": "sympy/matrices/expressions/blockmatrix.py::bc_inverse",
+    "test_bc_inverse__unit_2": "sympy/matrices/expressions/blockmatrix.py::bc_inverse",
+    "test_bc_inverse__unit_3": "sympy/matrices/expressions/blockmatrix.py::bc_inverse",
+    "ExprWrapper": "sympy/matrices/expressions/blockmatrix.py::blockinverse_2x2",
+    "test_blockinverse_1x1__unit_1": "sympy/matrices/expressions/blockmatrix.py::blockinverse_1x1",
+    "test_blockinverse_1x1__unit_2": "sympy/matrices/expressions/blockmatrix.py::blockinverse_1x1",
+    "test_blockinverse_1x1__unit_3": "sympy/matrices/expressions/blockmatrix.py::blockinverse_1x1",
+    "test_blockinverse_2x2__unit_4": "sympy/matrices/expressions/blockmatrix.py::blockinverse_2x2",
+    "test_deblock__unit_1": "sympy/matrices/expressions/blockmatrix.py::deblock",
+    "test_deblock__unit_2": "sympy/matrices/expressions/blockmatrix.py::deblock",
+    "test_deblock__unit_3": "sympy/matrices/expressions/blockmatrix.py::deblock",
+    "test_deblock__unit_4": "sympy/matrices/expressions/blockmatrix.py::deblock",
+    "test_bounds__unit_1": "sympy/matrices/expressions/blockmatrix.py::bounds",
+    "test_bounds__unit_2": "sympy/matrices/expressions/blockmatrix.py::bounds",
+    "test_bounds__unit_3": "sympy/matrices/expressions/blockmatrix.py::bounds",
+    "test_blockcut__unit_1": "sympy/matrices/expressions/blockmatrix.py::blockcut",
+    "test_blockcut__unit_2": "sympy/matrices/expressions/blockmatrix.py::blockcut",
+    "test_blockcut__unit_3": "sympy/matrices/expressions/blockmatrix.py::blockcut"
+  },
+  "renames": {
+    "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.blocks": {
+      "Matrix": "Matrix__lite1"
+    },
+    "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.rowblocksizes": {
+      "Matrix": "Matrix__lite2"
+    },
+    "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.structurally_equal": {
+      "_make_block_matrix": "_make_block_matrix__lite3"
+    },
+    "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.as_real_imag": {
+      "Matrix": "Matrix__lite4",
+      "_make_block_matrix": "_make_block_matrix__lite5"
+    },
+    "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.transpose": {
+      "BlockMatrix": "BlockMatrix__lite6",
+      "_make_block_matrix": "_make_block_matrix__lite7"
+    },
+    "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.equals": {
+      "Matrix": "Matrix__lite8"
+    },
+    "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.diag": {
+      "Matrix": "Matrix__lite9"
+    },
+    "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.shape": {
+      "Matrix": "Matrix__lite10"
+    },
+    "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.rowblocksizes": {
+      "Matrix": "Matrix__lite11"
+    },
+    "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.colblocksizes": {
+      "Matrix": "Matrix__lite12",
+      "_make_block": "_make_block__lite13"
+    },
+    "sympy/matrices/expressions/blockmatrix.py::block_collapse": {
+      "BlockMatrix": "BlockMatrix__lite14",
+      "Matrix": "Matrix__lite15"
+    },
+    "sympy/matrices/expressions/blockmatrix.py::bc_matadd": {
+      "Matrix": "Matrix__lite16",
+      "BlockMatrix": "BlockMatrix__lite17"
+    },
+    "sympy/matrices/expressions/blockmatrix.py::bc_block_plus_ident": {
+      "BlockMatrix": "BlockMatrix__lite18",
+      "BlockDiagMatrix": "BlockDiagMatrix__lite19"
+    },
+    "sympy/matrices/expressions/blockmatrix.py::bc_dist": {
+      "Matrix": "Matrix__lite20",
+      "BlockMatrix": "BlockMatrix__lite21",
+      "BlockDiagMatrix": "BlockDiagMatrix__lite22"
+    },
+    "sympy/matrices/expressions/blockmatrix.py::bc_matmul": {
+      "Matrix": "Matrix__lite23"
+    },
+    "sympy/matrices/expressions/blockmatrix.py::bc_inverse": {
+      "Matrix": "Matrix__lite24"
+    },
+    "sympy/matrices/expressions/blockmatrix.py::blockinverse_1x1": {
+      "Matrix": "Matrix__lite25"
+    },
+    "sympy/matrices/expressions/blockmatrix.py::deblock": {
+      "Matrix": "Matrix__lite26",
+      "BlockMatrix": "BlockMatrix__lite27"
+    }
+  },
+  "unplanned_units": [],
+  "ok": true,
+  "unit_source_map": {
+    "test_BlockMatrix___new____unit_1": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.__new__",
+      "file": "0000_00.py",
+      "lines": [
+        13,
+        19
+      ]
+    },
+    "test_BlockMatrix___new____unit_2": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.__new__",
+      "file": "0000_00.py",
+      "lines": [
+        22,
+        29
+      ]
+    },
+    "test_BlockMatrix___new____unit_3": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.__new__",
+      "file": "0000_00.py",
+      "lines": [
+        32,
+        36
+      ]
+    },
+    "test_BlockMatrix___new____unit_4": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.__new__",
+      "file": "0000_00.py",
+      "lines": [
+        39,
+        47
+      ]
+    },
+    "_make_block": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.shape",
+      "file": "0000_01.py",
+      "lines": [
+        51,
+        55
+      ]
+    },
+    "test_BlockMatrix_shape__unit_1": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.shape",
+      "file": "0000_01.py",
+      "lines": [
+        58,
+        61
+      ]
+    },
+    "test_BlockMatrix_blockshape__unit_1": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.blockshape",
+      "file": "0000_02.py",
+      "lines": [
+        65,
+        68
+      ]
+    },
+    "test_BlockMatrix_blockshape__unit_2": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.blockshape",
+      "file": "0000_02.py",
+      "lines": [
+        70,
+        74
+      ]
+    },
+    "test_BlockMatrix_blockshape__unit_3": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.blockshape",
+      "file": "0000_02.py",
+      "lines": [
+        76,
+        79
+      ]
+    },
+    "_make_blockmatrix": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.blocks",
+      "file": "0000_03.py",
+      "lines": [
+        85,
+        88
+      ]
+    },
+    "test_BlockMatrix_blocks__unit_1": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.blocks",
+      "file": "0000_03.py",
+      "lines": [
+        90,
+        94
+      ]
+    },
+    "test_BlockMatrix_blocks__unit_2": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.blocks",
+      "file": "0000_03.py",
+      "lines": [
+        96,
+        102
+      ]
+    },
+    "test_BlockMatrix_blocks__unit_3": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.blocks",
+      "file": "0000_03.py",
+      "lines": [
+        104,
+        108
+      ]
+    },
+    "_make_block_matrix": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.rowblocksizes",
+      "file": "0000_04.py",
+      "lines": [
+        114,
+        116
+      ]
+    },
+    "test_BlockMatrix_rowblocksizes__unit_1": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.rowblocksizes",
+      "file": "0000_04.py",
+      "lines": [
+        119,
+        121
+      ]
+    },
+    "test_BlockMatrix_colblocksizes__unit_1": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.colblocksizes",
+      "file": "0000_05.py",
+      "lines": [
+        127,
+        134
+      ]
+    },
+    "test_BlockMatrix_colblocksizes__unit_2": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.colblocksizes",
+      "file": "0000_05.py",
+      "lines": [
+        136,
+        146
+      ]
+    },
+    "test_BlockMatrix_colblocksizes__unit_3": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.colblocksizes",
+      "file": "0000_05.py",
+      "lines": [
+        148,
+        157
+      ]
+    },
+    "_make_block_matrix__lite3": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.structurally_equal",
+      "file": "0000_06.py",
+      "lines": [
+        161,
+        173
+      ],
+      "renamed_from": "_make_block_matrix"
+    },
+    "test_BlockMatrix_structurally_equal__unit_1": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.structurally_equal",
+      "file": "0000_06.py",
+      "lines": [
+        176,
+        180
+      ]
+    },
+    "test_BlockMatrix_structurally_equal__unit_2": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.structurally_equal",
+      "file": "0000_06.py",
+      "lines": [
+        182,
+        186
+      ]
+    },
+    "test_BlockMatrix_structurally_equal__unit_3": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.structurally_equal",
+      "file": "0000_06.py",
+      "lines": [
+        188,
+        195
+      ]
+    },
+    "_make_block_matrix__lite5": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.as_real_imag",
+      "file": "0000_07.py",
+      "lines": [
+        201,
+        206
+      ],
+      "renamed_from": "_make_block_matrix"
+    },
+    "test_BlockMatrix_as_real_imag__unit_1": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.as_real_imag",
+      "file": "0000_07.py",
+      "lines": [
+        208,
+        213
+      ]
+    },
+    "test_BlockMatrix_as_real_imag__unit_2": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.as_real_imag",
+      "file": "0000_07.py",
+      "lines": [
+        215,
+        218
+      ]
+    },
+    "test_BlockMatrix_as_real_imag__unit_3": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.as_real_imag",
+      "file": "0000_07.py",
+      "lines": [
+        220,
+        223
+      ]
+    },
+    "_make_block_matrix__lite7": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.transpose",
+      "file": "0000_08.py",
+      "lines": [
+        230,
+        236
+      ],
+      "renamed_from": "_make_block_matrix"
+    },
+    "test_BlockMatrix_transpose__unit_1": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.transpose",
+      "file": "0000_08.py",
+      "lines": [
+        238,
+        241
+      ]
+    },
+    "test_BlockMatrix_transpose__unit_2": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.transpose",
+      "file": "0000_08.py",
+      "lines": [
+        243,
+        249
+      ]
+    },
+    "test_BlockMatrix_transpose__unit_3": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.transpose",
+      "file": "0000_08.py",
+      "lines": [
+        251,
+        253
+      ]
+    },
+    "test_BlockMatrix_is_Identity__unit_1": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.is_Identity",
+      "file": "0000_09.py",
+      "lines": [
+        257,
+        262
+      ]
+    },
+    "test_BlockMatrix_is_Identity__unit_2": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.is_Identity",
+      "file": "0000_09.py",
+      "lines": [
+        265,
+        269
+      ]
+    },
+    "test_BlockMatrix_is_Identity__unit_3": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.is_Identity",
+      "file": "0000_09.py",
+      "lines": [
+        272,
+        276
+      ]
+    },
+    "test_BlockMatrix_is_Identity__unit_4": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.is_Identity",
+      "file": "0000_09.py",
+      "lines": [
+        279,
+        283
+      ]
+    },
+    "test_BlockMatrix_is_structurally_symmetric__unit_1": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.is_structurally_symmetric",
+      "file": "0000_10.py",
+      "lines": [
+        289,
+        293
+      ]
+    },
+    "test_BlockMatrix_is_structurally_symmetric__unit_2": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.is_structurally_symmetric",
+      "file": "0000_10.py",
+      "lines": [
+        295,
+        300
+      ]
+    },
+    "test_BlockMatrix_is_structurally_symmetric__unit_3": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.is_structurally_symmetric",
+      "file": "0000_10.py",
+      "lines": [
+        302,
+        306
+      ]
+    },
+    "test_BlockMatrix_is_structurally_symmetric__unit_4": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.is_structurally_symmetric",
+      "file": "0000_10.py",
+      "lines": [
+        308,
+        312
+      ]
+    },
+    "test_BlockMatrix_equals__unit_1": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.equals",
+      "file": "0000_11.py",
+      "lines": [
+        318,
+        323
+      ]
+    },
+    "test_BlockMatrix_equals__unit_2": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.equals",
+      "file": "0000_11.py",
+      "lines": [
+        325,
+        331
+      ]
+    },
+    "test_BlockMatrix_equals__unit_3": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.equals",
+      "file": "0000_11.py",
+      "lines": [
+        333,
+        338
+      ]
+    },
+    "test_BlockMatrix_equals__unit_4": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.equals",
+      "file": "0000_11.py",
+      "lines": [
+        340,
+        345
+      ]
+    },
+    "test_BlockDiagMatrix___new____unit_1": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.__new__",
+      "file": "0000_12.py",
+      "lines": [
+        352,
+        354
+      ]
+    },
+    "test_BlockDiagMatrix___new____unit_2": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.__new__",
+      "file": "0000_12.py",
+      "lines": [
+        356,
+        358
+      ]
+    },
+    "test_BlockDiagMatrix_diag__unit_1": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.diag",
+      "file": "0000_13.py",
+      "lines": [
+        364,
+        370
+      ]
+    },
+    "test_BlockDiagMatrix_diag__unit_2": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.diag",
+      "file": "0000_13.py",
+      "lines": [
+        372,
+        377
+      ]
+    },
+    "test_BlockDiagMatrix_diag__unit_3": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.diag",
+      "file": "0000_13.py",
+      "lines": [
+        379,
+        386
+      ]
+    },
+    "test_BlockDiagMatrix_shape__unit_1": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.shape",
+      "file": "0001_00.py",
+      "lines": [
+        392,
+        397
+      ]
+    },
+    "test_BlockDiagMatrix_shape__unit_2": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.shape",
+      "file": "0001_00.py",
+      "lines": [
+        399,
+        405
+      ]
+    },
+    "test_BlockDiagMatrix_shape__unit_3": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.shape",
+      "file": "0001_00.py",
+      "lines": [
+        407,
+        414
+      ]
+    },
+    "test_BlockDiagMatrix_blockshape__unit_1": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.blockshape",
+      "file": "0001_01.py",
+      "lines": [
+        418,
+        428
+      ]
+    },
+    "test_BlockDiagMatrix_blockshape__unit_2": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.blockshape",
+      "file": "0001_01.py",
+      "lines": [
+        431,
+        441
+      ]
+    },
+    "test_BlockDiagMatrix_blockshape__unit_3": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.blockshape",
+      "file": "0001_01.py",
+      "lines": [
+        444,
+        452
+      ]
+    },
+    "test_BlockDiagMatrix_blockshape__unit_4": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.blockshape",
+      "file": "0001_01.py",
+      "lines": [
+        455,
+        466
+      ]
+    },
+    "test_BlockDiagMatrix_rowblocksizes__unit_1": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.rowblocksizes",
+      "file": "0001_02.py",
+      "lines": [
+        472,
+        477
+      ]
+    },
+    "test_BlockDiagMatrix_rowblocksizes__unit_2": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.rowblocksizes",
+      "file": "0001_02.py",
+      "lines": [
+        479,
+        485
+      ]
+    },
+    "test_BlockDiagMatrix_rowblocksizes__unit_3": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.rowblocksizes",
+      "file": "0001_02.py",
+      "lines": [
+        487,
+        492
+      ]
+    },
+    "_make_block__lite13": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.colblocksizes",
+      "file": "0001_03.py",
+      "lines": [
+        498,
+        500
+      ],
+      "renamed_from": "_make_block"
+    },
+    "test_BlockDiagMatrix_colblocksizes__unit_1": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.colblocksizes",
+      "file": "0001_03.py",
+      "lines": [
+        502,
+        506
+      ]
+    },
+    "test_BlockDiagMatrix_colblocksizes__unit_2": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.colblocksizes",
+      "file": "0001_03.py",
+      "lines": [
+        508,
+        513
+      ]
+    },
+    "test_BlockDiagMatrix_colblocksizes__unit_3": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.colblocksizes",
+      "file": "0001_03.py",
+      "lines": [
+        515,
+        521
+      ]
+    },
+    "test_BlockDiagMatrix_colblocksizes__unit_4": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.colblocksizes",
+      "file": "0001_03.py",
+      "lines": [
+        523,
+        528
+      ]
+    },
+    "test_block_collapse__unit_1": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::block_collapse",
+      "file": "0001_04.py",
+      "lines": [
+        535,
+        550
+      ]
+    },
+    "test_block_collapse__unit_2": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::block_collapse",
+      "file": "0001_04.py",
+      "lines": [
+        552,
+        565
+      ]
+    },
+    "test_block_collapse__unit_3": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::block_collapse",
+      "file": "0001_04.py",
+      "lines": [
+        567,
+        576
+      ]
+    },
+    "_BlockExpr": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::bc_unpack",
+      "file": "0001_05.py",
+      "lines": [
+        583,
+        588
+      ]
+    },
+    "_BlockExpr::__init__": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::bc_unpack",
+      "file": "0001_05.py",
+      "lines": [
+        586,
+        588
+      ]
+    },
+    "_Blocks": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::bc_unpack",
+      "file": "0001_05.py",
+      "lines": [
+        590,
+        599
+      ]
+    },
+    "_Blocks::__init__": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::bc_unpack",
+      "file": "0001_05.py",
+      "lines": [
+        593,
+        594
+      ]
+    },
+    "_Blocks::__getitem__": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::bc_unpack",
+      "file": "0001_05.py",
+      "lines": [
+        596,
+        599
+      ]
+    },
+    "test_bc_unpack__unit_1": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::bc_unpack",
+      "file": "0001_05.py",
+      "lines": [
+        601,
+        604
+      ]
+    },
+    "test_bc_unpack__unit_2": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::bc_unpack",
+      "file": "0001_05.py",
+      "lines": [
+        606,
+        609
+      ]
+    },
+    "test_bc_unpack__unit_3": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::bc_unpack",
+      "file": "0001_05.py",
+      "lines": [
+        611,
+        615
+      ]
+    },
+    "test_bc_matadd__unit_1": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::bc_matadd",
+      "file": "0001_06.py",
+      "lines": [
+        622,
+        626
+      ]
+    },
+    "test_bc_matadd__unit_2": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::bc_matadd",
+      "file": "0001_06.py",
+      "lines": [
+        628,
+        634
+      ]
+    },
+    "test_bc_matadd__unit_3": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::bc_matadd",
+      "file": "0001_06.py",
+      "lines": [
+        636,
+        642
+      ]
+    },
+    "test_bc_matadd__unit_4": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::bc_matadd",
+      "file": "0001_06.py",
+      "lines": [
+        644,
+        648
+      ]
+    },
+    "test_bc_block_plus_ident__unit_1": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::bc_block_plus_ident",
+      "file": "0001_07.py",
+      "lines": [
+        655,
+        659
+      ]
+    },
+    "test_bc_block_plus_ident__unit_2": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::bc_block_plus_ident",
+      "file": "0001_07.py",
+      "lines": [
+        661,
+        665
+      ]
+    },
+    "test_bc_block_plus_ident__unit_3": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::bc_block_plus_ident",
+      "file": "0001_07.py",
+      "lines": [
+        667,
+        675
+      ]
+    },
+    "test_bc_block_plus_ident__unit_4": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::bc_block_plus_ident",
+      "file": "0001_07.py",
+      "lines": [
+        677,
+        684
+      ]
+    },
+    "test_bc_dist__unit_1": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::bc_dist",
+      "file": "0001_08.py",
+      "lines": [
+        692,
+        699
+      ]
+    },
+    "test_bc_dist__unit_2": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::bc_dist",
+      "file": "0001_08.py",
+      "lines": [
+        701,
+        710
+      ]
+    },
+    "test_bc_dist__unit_3": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::bc_dist",
+      "file": "0001_08.py",
+      "lines": [
+        712,
+        722
+      ]
+    },
+    "test_bc_dist__unit_4": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::bc_dist",
+      "file": "0001_08.py",
+      "lines": [
+        724,
+        732
+      ]
+    },
+    "test_bc_matmul__unit_1": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::bc_matmul",
+      "file": "0001_09.py",
+      "lines": [
+        741,
+        746
+      ]
+    },
+    "test_bc_matmul__unit_2": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::bc_matmul",
+      "file": "0001_09.py",
+      "lines": [
+        748,
+        753
+      ]
+    },
+    "test_bc_matmul__unit_3": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::bc_matmul",
+      "file": "0001_09.py",
+      "lines": [
+        755,
+        760
+      ]
+    },
+    "test_bc_matmul__unit_4": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::bc_matmul",
+      "file": "0001_09.py",
+      "lines": [
+        762,
+        771
+      ]
+    },
+    "test_bc_inverse__unit_1": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::bc_inverse",
+      "file": "0001_11.py",
+      "lines": [
+        779,
+        790
+      ]
+    },
+    "test_bc_inverse__unit_2": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::bc_inverse",
+      "file": "0001_11.py",
+      "lines": [
+        792,
+        801
+      ]
+    },
+    "test_bc_inverse__unit_3": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::bc_inverse",
+      "file": "0001_11.py",
+      "lines": [
+        803,
+        815
+      ]
+    },
+    "ExprWrapper": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::blockinverse_1x1",
+      "file": "0001_12.py",
+      "lines": [
+        822,
+        826
+      ]
+    },
+    "ExprWrapper::__init__": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::blockinverse_1x1",
+      "file": "0001_12.py",
+      "lines": [
+        825,
+        826
+      ]
+    },
+    "test_blockinverse_1x1__unit_1": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::blockinverse_1x1",
+      "file": "0001_12.py",
+      "lines": [
+        828,
+        835
+      ]
+    },
+    "test_blockinverse_1x1__unit_2": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::blockinverse_1x1",
+      "file": "0001_12.py",
+      "lines": [
+        837,
+        843
+      ]
+    },
+    "test_blockinverse_1x1__unit_3": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::blockinverse_1x1",
+      "file": "0001_12.py",
+      "lines": [
+        845,
+        849
+      ]
+    },
+    "test_blockinverse_2x2__unit_4": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::blockinverse_2x2",
+      "file": "0001_13.py",
+      "lines": [
+        853,
+        881
+      ]
+    },
+    "test_deblock__unit_1": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::deblock",
+      "file": "0001_14.py",
+      "lines": [
+        889,
+        892
+      ]
+    },
+    "test_deblock__unit_2": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::deblock",
+      "file": "0001_14.py",
+      "lines": [
+        894,
+        897
+      ]
+    },
+    "test_deblock__unit_3": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::deblock",
+      "file": "0001_14.py",
+      "lines": [
+        899,
+        902
+      ]
+    },
+    "test_deblock__unit_4": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::deblock",
+      "file": "0001_14.py",
+      "lines": [
+        904,
+        907
+      ]
+    },
+    "test_bounds__unit_1": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::bounds",
+      "file": "0002_01.py",
+      "lines": [
+        914,
+        916
+      ]
+    },
+    "test_bounds__unit_2": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::bounds",
+      "file": "0002_01.py",
+      "lines": [
+        918,
+        920
+      ]
+    },
+    "test_bounds__unit_3": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::bounds",
+      "file": "0002_01.py",
+      "lines": [
+        922,
+        924
+      ]
+    },
+    "test_blockcut__unit_1": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::blockcut",
+      "file": "0002_02.py",
+      "lines": [
+        931,
+        937
+      ]
+    },
+    "test_blockcut__unit_2": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::blockcut",
+      "file": "0002_02.py",
+      "lines": [
+        939,
+        945
+      ]
+    },
+    "test_blockcut__unit_3": {
+      "unit_id": "sympy/matrices/expressions/blockmatrix.py::blockcut",
+      "file": "0002_02.py",
+      "lines": [
+        947,
+        954
+      ]
+    }
+  },
+  "unit_line_ranges": {
+    "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.__new__": [
+      4,
+      48
+    ],
+    "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.shape": [
+      49,
+      62
+    ],
+    "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.blockshape": [
+      63,
+      80
+    ],
+    "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.blocks": [
+      81,
+      109
+    ],
+    "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.rowblocksizes": [
+      110,
+      122
+    ],
+    "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.colblocksizes": [
+      123,
+      158
+    ],
+    "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.structurally_equal": [
+      159,
+      196
+    ],
+    "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.as_real_imag": [
+      197,
+      224
+    ],
+    "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.transpose": [
+      225,
+      254
+    ],
+    "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.is_Identity": [
+      255,
+      284
+    ],
+    "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.is_structurally_symmetric": [
+      285,
+      313
+    ],
+    "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.equals": [
+      314,
+      346
+    ],
+    "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.__new__": [
+      347,
+      359
+    ],
+    "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.diag": [
+      360,
+      387
+    ],
+    "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.shape": [
+      388,
+      415
+    ],
+    "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.blockshape": [
+      416,
+      467
+    ],
+    "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.rowblocksizes": [
+      468,
+      493
+    ],
+    "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.colblocksizes": [
+      494,
+      529
+    ],
+    "sympy/matrices/expressions/blockmatrix.py::block_collapse": [
+      530,
+      577
+    ],
+    "sympy/matrices/expressions/blockmatrix.py::bc_unpack": [
+      578,
+      616
+    ],
+    "sympy/matrices/expressions/blockmatrix.py::bc_matadd": [
+      617,
+      649
+    ],
+    "sympy/matrices/expressions/blockmatrix.py::bc_block_plus_ident": [
+      650,
+      685
+    ],
+    "sympy/matrices/expressions/blockmatrix.py::bc_dist": [
+      686,
+      733
+    ],
+    "sympy/matrices/expressions/blockmatrix.py::bc_matmul": [
+      734,
+      772
+    ],
+    "sympy/matrices/expressions/blockmatrix.py::bc_inverse": [
+      773,
+      816
+    ],
+    "sympy/matrices/expressions/blockmatrix.py::blockinverse_1x1": [
+      817,
+      850
+    ],
+    "sympy/matrices/expressions/blockmatrix.py::blockinverse_2x2": [
+      851,
+      883
+    ],
+    "sympy/matrices/expressions/blockmatrix.py::deblock": [
+      884,
+      908
+    ],
+    "sympy/matrices/expressions/blockmatrix.py::bounds": [
+      909,
+      925
+    ],
+    "sympy/matrices/expressions/blockmatrix.py::blockcut": [
+      926,
+      955
+    ]
+  }
+}
