@@ -1,0 +1,9 @@
+{
+  "id": "sympy__sympy-15345-164",
+  "repo": "sympy/sympy",
+  "instance_id": "sympy__sympy-15345",
+  "version": "1.4",
+  "code_file": "sympy/printing/mathematica.py",
+  "base_commit": "9ef28fba5b4d6d0168237c9c005a550e6dc27d81",
+  "image": "kdjain/swe-bench-sympy_sympy-testbed:1.4"
+}
