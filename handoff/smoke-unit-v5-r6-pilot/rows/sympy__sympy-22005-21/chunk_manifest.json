@@ -1,0 +1,16 @@
+{
+  "chunk_count": 1,
+  "unit_count": 4,
+  "no_output_reason": null,
+  "chunks": [
+    {
+      "index": 0,
+      "units": [
+        "sympy/solvers/polysys.py::solve_poly_system",
+        "sympy/solvers/polysys.py::solve_biquadratic",
+        "sympy/solvers/polysys.py::solve_generic",
+        "sympy/solvers/polysys.py::solve_triangulated"
+      ]
+    }
+  ]
+}

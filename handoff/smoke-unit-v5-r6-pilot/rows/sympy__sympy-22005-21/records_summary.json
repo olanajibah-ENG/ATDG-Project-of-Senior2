@@ -1,0 +1,34 @@
+[
+  {
+    "unit_id": "sympy/solvers/polysys.py::solve_poly_system",
+    "status": "syntax_error",
+    "reason_code": "syntax_error",
+    "file": "0000_00.py",
+    "requests": 1,
+    "syntax": "error"
+  },
+  {
+    "unit_id": "sympy/solvers/polysys.py::solve_biquadratic",
+    "status": "raw_generated",
+    "reason_code": null,
+    "file": "0000_01.py",
+    "requests": 1,
+    "syntax": "ok"
+  },
+  {
+    "unit_id": "sympy/solvers/polysys.py::solve_generic",
+    "status": "raw_generated",
+    "reason_code": null,
+    "file": "0000_02.py",
+    "requests": 1,
+    "syntax": "ok"
+  },
+  {
+    "unit_id": "sympy/solvers/polysys.py::solve_triangulated",
+    "status": "raw_generated",
+    "reason_code": null,
+    "file": "0000_03.py",
+    "requests": 1,
+    "syntax": "ok"
+  }
+]

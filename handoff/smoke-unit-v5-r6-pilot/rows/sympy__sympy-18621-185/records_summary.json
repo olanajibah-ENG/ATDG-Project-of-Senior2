@@ -1,0 +1,266 @@
+[
+  {
+    "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.__new__",
+    "status": "raw_generated",
+    "reason_code": "weak_test",
+    "file": "0000_00.py",
+    "requests": 1,
+    "syntax": "ok"
+  },
+  {
+    "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.shape",
+    "status": "raw_generated",
+    "reason_code": "weak_test",
+    "file": "0000_01.py",
+    "requests": 1,
+    "syntax": "ok"
+  },
+  {
+    "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.blockshape",
+    "status": "raw_generated",
+    "reason_code": "weak_test",
+    "file": "0000_02.py",
+    "requests": 1,
+    "syntax": "ok"
+  },
+  {
+    "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.blocks",
+    "status": "raw_generated",
+    "reason_code": "weak_test",
+    "file": "0000_03.py",
+    "requests": 1,
+    "syntax": "ok"
+  },
+  {
+    "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.rowblocksizes",
+    "status": "raw_generated",
+    "reason_code": "weak_test",
+    "file": "0000_04.py",
+    "requests": 1,
+    "syntax": "ok"
+  },
+  {
+    "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.colblocksizes",
+    "status": "raw_generated",
+    "reason_code": "weak_test",
+    "file": "0000_05.py",
+    "requests": 1,
+    "syntax": "ok"
+  },
+  {
+    "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.structurally_equal",
+    "status": "raw_generated",
+    "reason_code": null,
+    "file": "0000_06.py",
+    "requests": 1,
+    "syntax": "ok"
+  },
+  {
+    "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.as_real_imag",
+    "status": "raw_generated",
+    "reason_code": null,
+    "file": "0000_07.py",
+    "requests": 1,
+    "syntax": "ok"
+  },
+  {
+    "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.transpose",
+    "status": "raw_generated",
+    "reason_code": null,
+    "file": "0000_08.py",
+    "requests": 1,
+    "syntax": "ok"
+  },
+  {
+    "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.is_Identity",
+    "status": "raw_generated",
+    "reason_code": "weak_test",
+    "file": "0000_09.py",
+    "requests": 1,
+    "syntax": "ok"
+  },
+  {
+    "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.is_structurally_symmetric",
+    "status": "raw_generated",
+    "reason_code": "weak_test",
+    "file": "0000_10.py",
+    "requests": 1,
+    "syntax": "ok"
+  },
+  {
+    "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockMatrix.equals",
+    "status": "raw_generated",
+    "reason_code": null,
+    "file": "0000_11.py",
+    "requests": 1,
+    "syntax": "ok"
+  },
+  {
+    "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.__new__",
+    "status": "raw_generated",
+    "reason_code": "weak_test",
+    "file": "0000_12.py",
+    "requests": 1,
+    "syntax": "ok"
+  },
+  {
+    "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.diag",
+    "status": "raw_generated",
+    "reason_code": "weak_test",
+    "file": "0000_13.py",
+    "requests": 1,
+    "syntax": "ok"
+  },
+  {
+    "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.blocks",
+    "status": "syntax_error",
+    "reason_code": "no_code",
+    "file": "0000_14.py",
+    "requests": 1,
+    "syntax": "error"
+  },
+  {
+    "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.shape",
+    "status": "raw_generated",
+    "reason_code": "weak_test",
+    "file": "0001_00.py",
+    "requests": 1,
+    "syntax": "ok"
+  },
+  {
+    "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.blockshape",
+    "status": "raw_generated",
+    "reason_code": "weak_test",
+    "file": "0001_01.py",
+    "requests": 1,
+    "syntax": "ok"
+  },
+  {
+    "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.rowblocksizes",
+    "status": "raw_generated",
+    "reason_code": "weak_test",
+    "file": "0001_02.py",
+    "requests": 1,
+    "syntax": "ok"
+  },
+  {
+    "unit_id": "sympy/matrices/expressions/blockmatrix.py::BlockDiagMatrix.colblocksizes",
+    "status": "raw_generated",
+    "reason_code": "weak_test",
+    "file": "0001_03.py",
+    "requests": 1,
+    "syntax": "ok"
+  },
+  {
+    "unit_id": "sympy/matrices/expressions/blockmatrix.py::block_collapse",
+    "status": "raw_generated",
+    "reason_code": null,
+    "file": "0001_04.py",
+    "requests": 1,
+    "syntax": "ok"
+  },
+  {
+    "unit_id": "sympy/matrices/expressions/blockmatrix.py::bc_unpack",
+    "status": "raw_generated",
+    "reason_code": null,
+    "file": "0001_05.py",
+    "requests": 1,
+    "syntax": "ok"
+  },
+  {
+    "unit_id": "sympy/matrices/expressions/blockmatrix.py::bc_matadd",
+    "status": "raw_generated",
+    "reason_code": "no_code",
+    "file": "0001_06.py",
+    "requests": 1,
+    "syntax": "ok"
+  },
+  {
+    "unit_id": "sympy/matrices/expressions/blockmatrix.py::bc_block_plus_ident",
+    "status": "raw_generated",
+    "reason_code": null,
+    "file": "0001_07.py",
+    "requests": 1,
+    "syntax": "ok"
+  },
+  {
+    "unit_id": "sympy/matrices/expressions/blockmatrix.py::bc_dist",
+    "status": "raw_generated",
+    "reason_code": null,
+    "file": "0001_08.py",
+    "requests": 1,
+    "syntax": "ok"
+  },
+  {
+    "unit_id": "sympy/matrices/expressions/blockmatrix.py::bc_matmul",
+    "status": "raw_generated",
+    "reason_code": null,
+    "file": "0001_09.py",
+    "requests": 1,
+    "syntax": "ok"
+  },
+  {
+    "unit_id": "sympy/matrices/expressions/blockmatrix.py::bc_transpose",
+    "status": "raw_generated",
+    "reason_code": "syntax_error",
+    "file": "0001_10.py",
+    "requests": 1,
+    "syntax": "ok"
+  },
+  {
+    "unit_id": "sympy/matrices/expressions/blockmatrix.py::bc_inverse",
+    "status": "raw_generated",
+    "reason_code": null,
+    "file": "0001_11.py",
+    "requests": 1,
+    "syntax": "ok"
+  },
+  {
+    "unit_id": "sympy/matrices/expressions/blockmatrix.py::blockinverse_1x1",
+    "status": "raw_generated",
+    "reason_code": null,
+    "file": "0001_12.py",
+    "requests": 1,
+    "syntax": "ok"
+  },
+  {
+    "unit_id": "sympy/matrices/expressions/blockmatrix.py::blockinverse_2x2",
+    "status": "raw_generated",
+    "reason_code": null,
+    "file": "0001_13.py",
+    "requests": 1,
+    "syntax": "ok"
+  },
+  {
+    "unit_id": "sympy/matrices/expressions/blockmatrix.py::deblock",
+    "status": "raw_generated",
+    "reason_code": null,
+    "file": "0001_14.py",
+    "requests": 1,
+    "syntax": "ok"
+  },
+  {
+    "unit_id": "sympy/matrices/expressions/blockmatrix.py::reblock_2x2",
+    "status": "syntax_error",
+    "reason_code": "no_code",
+    "file": "0002_00.py",
+    "requests": 1,
+    "syntax": "error"
+  },
+  {
+    "unit_id": "sympy/matrices/expressions/blockmatrix.py::bounds",
+    "status": "raw_generated",
+    "reason_code": null,
+    "file": "0002_01.py",
+    "requests": 1,
+    "syntax": "ok"
+  },
+  {
+    "unit_id": "sympy/matrices/expressions/blockmatrix.py::blockcut",
+    "status": "raw_generated",
+    "reason_code": null,
+    "file": "0002_02.py",
+    "requests": 1,
+    "syntax": "ok"
+  }
+]
