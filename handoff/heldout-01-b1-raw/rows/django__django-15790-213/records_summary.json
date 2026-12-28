@@ -1,0 +1,32 @@
+[
+  {
+    "unit_id": "django/core/checks/templates.py::check_setting_app_dirs_loaders",
+    "status": "raw_generated",
+    "reason_code": null,
+    "transport_status": 200,
+    "file": "0000_00.py",
+    "requests": 1,
+    "syntax": "ok",
+    "finish": "stop"
+  },
+  {
+    "unit_id": "django/core/checks/templates.py::check_string_if_invalid_is_string",
+    "status": "syntax_error",
+    "reason_code": "syntax_error",
+    "transport_status": 200,
+    "file": "0000_01.py",
+    "requests": 1,
+    "syntax": "error",
+    "finish": "stop"
+  },
+  {
+    "unit_id": "django/core/checks/templates.py::check_for_template_tags_with_the_same_name",
+    "status": "raw_generated",
+    "reason_code": null,
+    "transport_status": 200,
+    "file": "0000_02.py",
+    "requests": 1,
+    "syntax": "ok",
+    "finish": "stop"
+  }
+]

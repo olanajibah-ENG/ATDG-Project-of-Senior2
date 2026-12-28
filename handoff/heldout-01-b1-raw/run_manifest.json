@@ -1,0 +1,16 @@
+{
+  "prompt": "unit-v5",
+  "tag": "atdg-heldout-01-b1",
+  "seed": "ATDG-heldout-01",
+  "metadata_sha256": "585091dd4c4603f211d6613f47cc5a8ba36d11066b6647c2671d4bb690caab20",
+  "raw_only": true,
+  "context": "plain",
+  "model": "nvidia/nemotron-3.5-lightning:free",
+  "temperature": 0,
+  "provider": "https://openrouter.ai/api/v1/chat/completions",
+  "max_tokens": 4000,
+  "reasoning_max_tokens": 1500,
+  "requests": 8,
+  "retries": 0,
+  "repairs": 0
+}

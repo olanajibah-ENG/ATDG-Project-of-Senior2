@@ -1,0 +1,65 @@
+{
+  "arm": "raw",
+  "units_count": 1,
+  "units": 1,
+  "units_included": 1,
+  "units_excluded": 0,
+  "excluded_units": [],
+  "units_deduped": 0,
+  "empty": false,
+  "skipped": 0,
+  "problems": [],
+  "warnings": [
+    "0000_00.py: b1\\results\\django__django-16046-31\\raw_units\\0000_00.py:3:1: 'django.utils.safestring.mark_safe' imported but unused",
+    "merged: b1\\results\\merged_raw\\django__django-16046-31\\merged_test.py:8:1: 'django.utils.safestring.mark_safe' imported but unused"
+  ],
+  "tests": {
+    "test_format__unit_1": "django/utils/numberformat.py::format",
+    "test_format__unit_2": "django/utils/numberformat.py::format",
+    "test_format__unit_3": "django/utils/numberformat.py::format",
+    "test_format__unit_4": "django/utils/numberformat.py::format"
+  },
+  "renames": {},
+  "unplanned_units": [],
+  "ok": true,
+  "unit_source_map": {
+    "test_format__unit_1": {
+      "unit_id": "django/utils/numberformat.py::format",
+      "file": "0000_00.py",
+      "lines": [
+        21,
+        32
+      ]
+    },
+    "test_format__unit_2": {
+      "unit_id": "django/utils/numberformat.py::format",
+      "file": "0000_00.py",
+      "lines": [
+        35,
+        40
+      ]
+    },
+    "test_format__unit_3": {
+      "unit_id": "django/utils/numberformat.py::format",
+      "file": "0000_00.py",
+      "lines": [
+        43,
+        48
+      ]
+    },
+    "test_format__unit_4": {
+      "unit_id": "django/utils/numberformat.py::format",
+      "file": "0000_00.py",
+      "lines": [
+        51,
+        55
+      ]
+    }
+  },
+  "unit_line_ranges": {
+    "django/utils/numberformat.py::format": [
+      4,
+      56
+    ]
+  }
+}
