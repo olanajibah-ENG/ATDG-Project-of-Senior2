@@ -1,0 +1,149 @@
+{
+  "arm": "raw",
+  "units_count": 3,
+  "units": 3,
+  "units_included": 3,
+  "units_excluded": 0,
+  "excluded_units": [],
+  "units_deduped": 1,
+  "empty": false,
+  "skipped": 0,
+  "problems": [],
+  "warnings": [
+    "0000_00.py: r5\\sympy__sympy-20442-43\\raw_units\\0000_00.py:4:1: 'sympy.physics.units.atomic_mass_constant' imported but unused",
+    "0000_00.py: r5\\sympy__sympy-20442-43\\raw_units\\0000_00.py:4:1: 'sympy.physics.units.gravitational_constant' imported but unused",
+    "0000_00.py: r5\\sympy__sympy-20442-43\\raw_units\\0000_00.py:4:1: 'sympy.physics.units.hbar' imported but unused",
+    "0000_00.py: r5\\sympy__sympy-20442-43\\raw_units\\0000_00.py:4:1: 'sympy.physics.units.centimeter' imported but unused",
+    "0000_01.py: r5\\sympy__sympy-20442-43\\raw_units\\0000_01.py:2:1: 'pytest' imported but unused",
+    "merged: r5\\merged\\sympy__sympy-20442-43\\merged_test.py:5:1: 'sympy.physics.units.atomic_mass_constant' imported but unused",
+    "merged: r5\\merged\\sympy__sympy-20442-43\\merged_test.py:5:1: 'sympy.physics.units.gravitational_constant' imported but unused",
+    "merged: r5\\merged\\sympy__sympy-20442-43\\merged_test.py:5:1: 'sympy.physics.units.hbar' imported but unused",
+    "merged: r5\\merged\\sympy__sympy-20442-43\\merged_test.py:5:1: 'sympy.physics.units.centimeter' imported but unused"
+  ],
+  "tests": {
+    "test_convert_to__unit_1": "sympy/physics/units/util.py::convert_to",
+    "test_convert_to__unit_2": "sympy/physics/units/util.py::convert_to",
+    "test_convert_to__unit_3": "sympy/physics/units/util.py::convert_to",
+    "test_convert_to__unit_4": "sympy/physics/units/util.py::convert_to",
+    "test_quantity_simplify__unit_1": "sympy/physics/units/util.py::quantity_simplify",
+    "test_quantity_simplify__unit_2": "sympy/physics/units/util.py::quantity_simplify",
+    "test_quantity_simplify__unit_3": "sympy/physics/units/util.py::quantity_simplify",
+    "test_check_dimensions__unit_1": "sympy/physics/units/util.py::check_dimensions",
+    "test_check_dimensions__unit_2": "sympy/physics/units/util.py::check_dimensions",
+    "test_check_dimensions__unit_3": "sympy/physics/units/util.py::check_dimensions",
+    "test_check_dimensions__unit_4": "sympy/physics/units/util.py::check_dimensions"
+  },
+  "renames": {},
+  "unplanned_units": [],
+  "compatibility": {
+    "profile": "smoke-unit-v5-r3-compat",
+    "raises": 2,
+    "parametrized": [],
+    "unused_fixtures": []
+  },
+  "ok": true,
+  "unit_source_map": {
+    "test_convert_to__unit_1": {
+      "unit_id": "sympy/physics/units/util.py::convert_to",
+      "file": "0000_00.py",
+      "lines": [
+        16,
+        19
+      ]
+    },
+    "test_convert_to__unit_2": {
+      "unit_id": "sympy/physics/units/util.py::convert_to",
+      "file": "0000_00.py",
+      "lines": [
+        21,
+        24
+      ]
+    },
+    "test_convert_to__unit_3": {
+      "unit_id": "sympy/physics/units/util.py::convert_to",
+      "file": "0000_00.py",
+      "lines": [
+        26,
+        31
+      ]
+    },
+    "test_convert_to__unit_4": {
+      "unit_id": "sympy/physics/units/util.py::convert_to",
+      "file": "0000_00.py",
+      "lines": [
+        33,
+        36
+      ]
+    },
+    "test_quantity_simplify__unit_1": {
+      "unit_id": "sympy/physics/units/util.py::quantity_simplify",
+      "file": "0000_01.py",
+      "lines": [
+        40,
+        42
+      ]
+    },
+    "test_quantity_simplify__unit_2": {
+      "unit_id": "sympy/physics/units/util.py::quantity_simplify",
+      "file": "0000_01.py",
+      "lines": [
+        44,
+        46
+      ]
+    },
+    "test_quantity_simplify__unit_3": {
+      "unit_id": "sympy/physics/units/util.py::quantity_simplify",
+      "file": "0000_01.py",
+      "lines": [
+        48,
+        51
+      ]
+    },
+    "test_check_dimensions__unit_1": {
+      "unit_id": "sympy/physics/units/util.py::check_dimensions",
+      "file": "0000_02.py",
+      "lines": [
+        55,
+        58
+      ]
+    },
+    "test_check_dimensions__unit_2": {
+      "unit_id": "sympy/physics/units/util.py::check_dimensions",
+      "file": "0000_02.py",
+      "lines": [
+        60,
+        65
+      ]
+    },
+    "test_check_dimensions__unit_3": {
+      "unit_id": "sympy/physics/units/util.py::check_dimensions",
+      "file": "0000_02.py",
+      "lines": [
+        67,
+        71
+      ]
+    },
+    "test_check_dimensions__unit_4": {
+      "unit_id": "sympy/physics/units/util.py::check_dimensions",
+      "file": "0000_02.py",
+      "lines": [
+        73,
+        77
+      ]
+    }
+  },
+  "unit_line_ranges": {
+    "sympy/physics/units/util.py::convert_to": [
+      14,
+      37
+    ],
+    "sympy/physics/units/util.py::quantity_simplify": [
+      38,
+      52
+    ],
+    "sympy/physics/units/util.py::check_dimensions": [
+      53,
+      78
+    ]
+  }
+}
