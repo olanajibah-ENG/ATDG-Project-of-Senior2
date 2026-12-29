@@ -1,0 +1,15 @@
+{
+  "chunk_count": 1,
+  "unit_count": 3,
+  "no_output_reason": null,
+  "chunks": [
+    {
+      "index": 0,
+      "units": [
+        "django/views/static.py::serve",
+        "django/views/static.py::directory_index",
+        "django/views/static.py::was_modified_since"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,113 @@
+{
+  "arm": "raw",
+  "units_count": 3,
+  "units": 2,
+  "units_included": 2,
+  "units_excluded": 1,
+  "excluded_units": [
+    {
+      "unit_id": "django/contrib/auth/tokens.py::PasswordResetTokenGenerator.make_token",
+      "classification": "syntax_error",
+      "detail": "unterminated string literal (detected at line 2)"
+    }
+  ],
+  "units_deduped": 2,
+  "empty": false,
+  "skipped": 1,
+  "problems": [
+    "0000_01.py: syntax error (unterminated string literal (detected at line 2))"
+  ],
+  "warnings": [
+    "0000_00.py: c1\\results\\django__django-13551-72\\raw_units\\0000_00.py:1:1: 'pytest' imported but unused",
+    "0000_02.py: c1\\results\\django__django-13551-72\\raw_units\\0000_02.py:3:1: 'pytest' imported but unused",
+    "merged: c1\\results\\merged_raw\\django__django-13551-72\\merged_test.py:6:1: 'pytest' imported but unused"
+  ],
+  "tests": {
+    "test_PasswordResetTokenGenerator___init____unit_1": "django/contrib/auth/tokens.py::PasswordResetTokenGenerator.__init__",
+    "test_PasswordResetTokenGenerator___init____unit_2": "django/contrib/auth/tokens.py::PasswordResetTokenGenerator.__init__",
+    "test_PasswordResetTokenGenerator___init____unit_3": "django/contrib/auth/tokens.py::PasswordResetTokenGenerator.__init__",
+    "test_PasswordResetTokenGenerator_check_token__unit_1": "django/contrib/auth/tokens.py::PasswordResetTokenGenerator.check_token",
+    "test_PasswordResetTokenGenerator_check_token__unit_2": "django/contrib/auth/tokens.py::PasswordResetTokenGenerator.check_token",
+    "test_PasswordResetTokenGenerator_check_token__unit_3": "django/contrib/auth/tokens.py::PasswordResetTokenGenerator.check_token",
+    "test_PasswordResetTokenGenerator_check_token__unit_4": "django/contrib/auth/tokens.py::PasswordResetTokenGenerator.check_token"
+  },
+  "renames": {},
+  "unplanned_units": [],
+  "ok": true,
+  "unit_source_map": {
+    "test_PasswordResetTokenGenerator___init____unit_1": {
+      "unit_id": "django/contrib/auth/tokens.py::PasswordResetTokenGenerator.__init__",
+      "file": "0000_00.py",
+      "lines": [
+        11,
+        16
+      ]
+    },
+    "test_PasswordResetTokenGenerator___init____unit_2": {
+      "unit_id": "django/contrib/auth/tokens.py::PasswordResetTokenGenerator.__init__",
+      "file": "0000_00.py",
+      "lines": [
+        19,
+        24
+      ]
+    },
+    "test_PasswordResetTokenGenerator___init____unit_3": {
+      "unit_id": "django/contrib/auth/tokens.py::PasswordResetTokenGenerator.__init__",
+      "file": "0000_00.py",
+      "lines": [
+        27,
+        35
+      ]
+    },
+    "_make_user": {
+      "unit_id": "django/contrib/auth/tokens.py::PasswordResetTokenGenerator.check_token",
+      "file": "0000_02.py",
+      "lines": [
+        41,
+        45
+      ]
+    },
+    "test_PasswordResetTokenGenerator_check_token__unit_1": {
+      "unit_id": "django/contrib/auth/tokens.py::PasswordResetTokenGenerator.check_token",
+      "file": "0000_02.py",
+      "lines": [
+        47,
+        50
+      ]
+    },
+    "test_PasswordResetTokenGenerator_check_token__unit_2": {
+      "unit_id": "django/contrib/auth/tokens.py::PasswordResetTokenGenerator.check_token",
+      "file": "0000_02.py",
+      "lines": [
+        52,
+        55
+      ]
+    },
+    "test_PasswordResetTokenGenerator_check_token__unit_3": {
+      "unit_id": "django/contrib/auth/tokens.py::PasswordResetTokenGenerator.check_token",
+      "file": "0000_02.py",
+      "lines": [
+        57,
+        59
+      ]
+    },
+    "test_PasswordResetTokenGenerator_check_token__unit_4": {
+      "unit_id": "django/contrib/auth/tokens.py::PasswordResetTokenGenerator.check_token",
+      "file": "0000_02.py",
+      "lines": [
+        61,
+        66
+      ]
+    }
+  },
+  "unit_line_ranges": {
+    "django/contrib/auth/tokens.py::PasswordResetTokenGenerator.__init__": [
+      4,
+      36
+    ],
+    "django/contrib/auth/tokens.py::PasswordResetTokenGenerator.check_token": [
+      37,
+      67
+    ]
+  }
+}

@@ -1,0 +1,126 @@
+{
+  "arm": "raw",
+  "units_count": 3,
+  "units": 3,
+  "units_included": 3,
+  "units_excluded": 0,
+  "excluded_units": [],
+  "units_deduped": 1,
+  "empty": false,
+  "skipped": 0,
+  "problems": [],
+  "warnings": [
+    "0000_00.py: c1\\results\\scikit-learn__scikit-learn-13584-52\\raw_units\\0000_00.py:1:1: 'pytest' imported but unused"
+  ],
+  "tests": {
+    "test_KeyValTuple___repr____unit_1": "sklearn/utils/_pprint.py::KeyValTuple.__repr__",
+    "test_KeyValTuple___repr____unit_2": "sklearn/utils/_pprint.py::KeyValTuple.__repr__",
+    "test_KeyValTuple___repr____unit_3": "sklearn/utils/_pprint.py::KeyValTuple.__repr__",
+    "test__EstimatorPrettyPrinter___init____unit_1": "sklearn/utils/_pprint.py::_EstimatorPrettyPrinter.__init__",
+    "test__EstimatorPrettyPrinter___init____unit_2": "sklearn/utils/_pprint.py::_EstimatorPrettyPrinter.__init__",
+    "test__EstimatorPrettyPrinter___init____unit_3": "sklearn/utils/_pprint.py::_EstimatorPrettyPrinter.__init__",
+    "test__EstimatorPrettyPrinter___init____unit_4": "sklearn/utils/_pprint.py::_EstimatorPrettyPrinter.__init__",
+    "test__EstimatorPrettyPrinter_format__unit_1": "sklearn/utils/_pprint.py::_EstimatorPrettyPrinter.format",
+    "test__EstimatorPrettyPrinter_format__unit_2": "sklearn/utils/_pprint.py::_EstimatorPrettyPrinter.format",
+    "test__EstimatorPrettyPrinter_format__unit_3": "sklearn/utils/_pprint.py::_EstimatorPrettyPrinter.format"
+  },
+  "renames": {},
+  "unplanned_units": [],
+  "ok": true,
+  "unit_source_map": {
+    "test_KeyValTuple___repr____unit_1": {
+      "unit_id": "sklearn/utils/_pprint.py::KeyValTuple.__repr__",
+      "file": "0000_00.py",
+      "lines": [
+        10,
+        16
+      ]
+    },
+    "test_KeyValTuple___repr____unit_2": {
+      "unit_id": "sklearn/utils/_pprint.py::KeyValTuple.__repr__",
+      "file": "0000_00.py",
+      "lines": [
+        19,
+        25
+      ]
+    },
+    "test_KeyValTuple___repr____unit_3": {
+      "unit_id": "sklearn/utils/_pprint.py::KeyValTuple.__repr__",
+      "file": "0000_00.py",
+      "lines": [
+        28,
+        34
+      ]
+    },
+    "test__EstimatorPrettyPrinter___init____unit_1": {
+      "unit_id": "sklearn/utils/_pprint.py::_EstimatorPrettyPrinter.__init__",
+      "file": "0000_01.py",
+      "lines": [
+        40,
+        44
+      ]
+    },
+    "test__EstimatorPrettyPrinter___init____unit_2": {
+      "unit_id": "sklearn/utils/_pprint.py::_EstimatorPrettyPrinter.__init__",
+      "file": "0000_01.py",
+      "lines": [
+        46,
+        50
+      ]
+    },
+    "test__EstimatorPrettyPrinter___init____unit_3": {
+      "unit_id": "sklearn/utils/_pprint.py::_EstimatorPrettyPrinter.__init__",
+      "file": "0000_01.py",
+      "lines": [
+        52,
+        54
+      ]
+    },
+    "test__EstimatorPrettyPrinter___init____unit_4": {
+      "unit_id": "sklearn/utils/_pprint.py::_EstimatorPrettyPrinter.__init__",
+      "file": "0000_01.py",
+      "lines": [
+        56,
+        59
+      ]
+    },
+    "test__EstimatorPrettyPrinter_format__unit_1": {
+      "unit_id": "sklearn/utils/_pprint.py::_EstimatorPrettyPrinter.format",
+      "file": "0000_02.py",
+      "lines": [
+        63,
+        73
+      ]
+    },
+    "test__EstimatorPrettyPrinter_format__unit_2": {
+      "unit_id": "sklearn/utils/_pprint.py::_EstimatorPrettyPrinter.format",
+      "file": "0000_02.py",
+      "lines": [
+        76,
+        84
+      ]
+    },
+    "test__EstimatorPrettyPrinter_format__unit_3": {
+      "unit_id": "sklearn/utils/_pprint.py::_EstimatorPrettyPrinter.format",
+      "file": "0000_02.py",
+      "lines": [
+        87,
+        98
+      ]
+    }
+  },
+  "unit_line_ranges": {
+    "sklearn/utils/_pprint.py::KeyValTuple.__repr__": [
+      4,
+      35
+    ],
+    "sklearn/utils/_pprint.py::_EstimatorPrettyPrinter.__init__": [
+      36,
+      60
+    ],
+    "sklearn/utils/_pprint.py::_EstimatorPrettyPrinter.format": [
+      61,
+      99
+    ]
+  }
+}
