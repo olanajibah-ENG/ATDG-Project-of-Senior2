@@ -154,6 +154,22 @@ jobs:
           git -C harness checkout "$HARNESS_COMMIT"
           echo "SWEBENCH_DOCKER_FORK_DIR=$PWD/harness" > harness/.env
 
+      - name: Show Scikit-learn tracebacks for C1.5
+        if: inputs.label == 'heldout-02-c15-compat' && inputs.arm == 'raw' && startsWith(matrix.group.image, 'kdjain/swe-bench-scikit-learn_scikit-learn-instance:')
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p = Path("harness/swebench_docker/constants.py")
+          source = p.read_text(encoding="utf-8")
+          key = '"scikit-learn/scikit-learn": TEST_PYTEST_SKIP_NO_HEADER,'
+          if source.count(key) != 1 or '--tb=no' not in source:
+              raise SystemExit("Unexpected pinned harness")
+          updated = source.replace(key, key[:-1] + '.replace("--tb=no", "--tb=long"),')
+          compile(updated, str(p), "exec")
+          p.write_text(updated, encoding="utf-8")
+          print("C1.5 Scikit-learn diagnostics enabled: --tb=long")
+          PY
+
       - name: Pull the image, run its rows, record the result, delete the image
         run: |
           IMAGE="${{ matrix.group.image }}"
