@@ -1,0 +1,9 @@
+{
+  "base_commit": "d90e34c61b27fba2527834806639eebbcfab9631",
+  "code_file": "django/views/static.py",
+  "id": "django__django-15498-90",
+  "image": "kdjain/swe-bench-django_django-testbed:4.1",
+  "instance_id": "django__django-15498",
+  "repo": "django/django",
+  "version": "4.1"
+}

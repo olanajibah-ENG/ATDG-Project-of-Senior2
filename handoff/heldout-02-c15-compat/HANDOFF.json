@@ -1,0 +1,66 @@
+{
+  "schema": 1,
+  "label": "heldout-02-c15-compat",
+  "created_at": "2026-12-29T22:57:04+00:00",
+  "expected": {
+    "unit_prompt": "unit-v5",
+    "eval_tag": "atdg-heldout-02-c1"
+  },
+  "oversize_policy": "chunked_allowed",
+  "oversize_excluded": [],
+  "chunked_oversize_ids": [],
+  "rows": [
+    {
+      "dir": "scikit-learn__scikit-learn-13584-52",
+      "id": "scikit-learn__scikit-learn-13584-52",
+      "instance_id": "scikit-learn__scikit-learn-13584",
+      "image": "kdjain/swe-bench-scikit-learn_scikit-learn-instance:scikit-learn__scikit-learn-13584",
+      "version": "0.21",
+      "is_oversize": false,
+      "chunk_count": 1,
+      "no_output_reason": null,
+      "arms": [
+        "raw"
+      ]
+    },
+    {
+      "dir": "scikit-learn__scikit-learn-13497-235",
+      "id": "scikit-learn__scikit-learn-13497-235",
+      "instance_id": "scikit-learn__scikit-learn-13497",
+      "image": "kdjain/swe-bench-scikit-learn_scikit-learn-instance:scikit-learn__scikit-learn-13497",
+      "version": "0.21",
+      "is_oversize": false,
+      "chunk_count": 1,
+      "no_output_reason": null,
+      "arms": [
+        "raw"
+      ]
+    },
+    {
+      "dir": "django__django-15498-90",
+      "id": "django__django-15498-90",
+      "instance_id": "django__django-15498",
+      "image": "kdjain/swe-bench-django_django-testbed:4.1",
+      "version": "4.1",
+      "is_oversize": false,
+      "chunk_count": 1,
+      "no_output_reason": null,
+      "arms": [
+        "raw"
+      ]
+    },
+    {
+      "dir": "django__django-13551-72",
+      "id": "django__django-13551-72",
+      "instance_id": "django__django-13551",
+      "image": "kdjain/swe-bench-django_django-testbed:3.2",
+      "version": "3.2",
+      "is_oversize": false,
+      "chunk_count": 1,
+      "no_output_reason": null,
+      "arms": [
+        "raw"
+      ]
+    }
+  ]
+}

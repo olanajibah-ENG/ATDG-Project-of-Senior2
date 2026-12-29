@@ -1,0 +1,9 @@
+{
+  "base_commit": "26f690961a52946dd2f53bf0fdd4264b2ae5be90",
+  "code_file": "sklearn/feature_selection/mutual_info_.py",
+  "id": "scikit-learn__scikit-learn-13497-235",
+  "image": "kdjain/swe-bench-scikit-learn_scikit-learn-instance:scikit-learn__scikit-learn-13497",
+  "instance_id": "scikit-learn__scikit-learn-13497",
+  "repo": "scikit-learn/scikit-learn",
+  "version": "0.21"
+}

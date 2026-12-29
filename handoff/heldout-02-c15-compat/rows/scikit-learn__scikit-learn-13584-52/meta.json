@@ -1,0 +1,9 @@
+{
+  "base_commit": "0e3c1879b06d839171b7d0a607d71bbb19a966a9",
+  "code_file": "sklearn/utils/_pprint.py",
+  "id": "scikit-learn__scikit-learn-13584-52",
+  "image": "kdjain/swe-bench-scikit-learn_scikit-learn-instance:scikit-learn__scikit-learn-13584",
+  "instance_id": "scikit-learn__scikit-learn-13584",
+  "repo": "scikit-learn/scikit-learn",
+  "version": "0.21"
+}

@@ -1,0 +1,15 @@
+{
+  "chunk_count": 1,
+  "unit_count": 3,
+  "no_output_reason": null,
+  "chunks": [
+    {
+      "index": 0,
+      "units": [
+        "django/contrib/auth/tokens.py::PasswordResetTokenGenerator.__init__",
+        "django/contrib/auth/tokens.py::PasswordResetTokenGenerator.make_token",
+        "django/contrib/auth/tokens.py::PasswordResetTokenGenerator.check_token"
+      ]
+    }
+  ]
+}
