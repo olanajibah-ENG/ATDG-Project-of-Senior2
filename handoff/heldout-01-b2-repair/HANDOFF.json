@@ -1,0 +1,66 @@
+{
+  "schema": 1,
+  "label": "heldout-01-b2-repair",
+  "created_at": "2026-12-29T20:54:09+00:00",
+  "expected": {
+    "unit_prompt": "unit-v5",
+    "eval_tag": "atdg-heldout-01-b1"
+  },
+  "oversize_policy": "chunked_allowed",
+  "oversize_excluded": [],
+  "chunked_oversize_ids": [],
+  "rows": [
+    {
+      "dir": "django__django-15790-213",
+      "id": "django__django-15790-213",
+      "instance_id": "django__django-15790",
+      "image": "kdjain/swe-bench-django_django-testbed:4.2",
+      "version": "4.2",
+      "is_oversize": false,
+      "chunk_count": 1,
+      "no_output_reason": null,
+      "arms": [
+        "raw"
+      ]
+    },
+    {
+      "dir": "django__django-16046-31",
+      "id": "django__django-16046-31",
+      "instance_id": "django__django-16046",
+      "image": "kdjain/swe-bench-django_django-testbed:4.2",
+      "version": "4.2",
+      "is_oversize": false,
+      "chunk_count": 1,
+      "no_output_reason": null,
+      "arms": [
+        "raw"
+      ]
+    },
+    {
+      "dir": "sympy__sympy-17022-23",
+      "id": "sympy__sympy-17022-23",
+      "instance_id": "sympy__sympy-17022",
+      "image": "kdjain/swe-bench-sympy_sympy-testbed:1.5",
+      "version": "1.5",
+      "is_oversize": false,
+      "chunk_count": 1,
+      "no_output_reason": null,
+      "arms": [
+        "raw"
+      ]
+    },
+    {
+      "dir": "sympy__sympy-15345-164",
+      "id": "sympy__sympy-15345-164",
+      "instance_id": "sympy__sympy-15345",
+      "image": "kdjain/swe-bench-sympy_sympy-testbed:1.4",
+      "version": "1.4",
+      "is_oversize": false,
+      "chunk_count": 1,
+      "no_output_reason": null,
+      "arms": [
+        "raw"
+      ]
+    }
+  ]
+}

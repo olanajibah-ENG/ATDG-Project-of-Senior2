@@ -1,0 +1,33 @@
+{
+  "prompt": "unit-v5",
+  "tag": "atdg-heldout-01-b1",
+  "seed": "ATDG-heldout-01",
+  "metadata_sha256": "585091dd4c4603f211d6613f47cc5a8ba36d11066b6647c2671d4bb690caab20",
+  "raw_only": true,
+  "context": "plain",
+  "model": "nvidia/nemotron-3.5-lightning:free",
+  "temperature": 0,
+  "provider": "https://openrouter.ai/api/v1/chat/completions",
+  "max_tokens": 4000,
+  "reasoning_max_tokens": 1500,
+  "requests": 8,
+  "retries": 0,
+  "repairs": 2,
+  "compatibility": {
+    "source_run": "52384704750",
+    "label": "heldout-01-b15-compat",
+    "new_requests": 0
+  },
+  "b2": {
+    "source_run": "52389090137",
+    "label": "heldout-01-b2-repair",
+    "repair_requests": 3,
+    "accepted": [
+      "test_format__unit_3",
+      "test_check_for_template_tags_with_the_same_name__unit_1"
+    ],
+    "rejected_count": 1,
+    "use_l10n_compatibility": false,
+    "new_requests_during_pack": 0
+  }
+}

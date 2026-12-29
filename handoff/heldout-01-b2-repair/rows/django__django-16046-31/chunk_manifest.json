@@ -1,0 +1,13 @@
+{
+  "chunk_count": 1,
+  "unit_count": 1,
+  "no_output_reason": null,
+  "chunks": [
+    {
+      "index": 0,
+      "units": [
+        "django/utils/numberformat.py::format"
+      ]
+    }
+  ]
+}

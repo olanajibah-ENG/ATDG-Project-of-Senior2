@@ -1,0 +1,15 @@
+{
+  "chunk_count": 1,
+  "unit_count": 3,
+  "no_output_reason": null,
+  "chunks": [
+    {
+      "index": 0,
+      "units": [
+        "django/core/checks/templates.py::check_setting_app_dirs_loaders",
+        "django/core/checks/templates.py::check_string_if_invalid_is_string",
+        "django/core/checks/templates.py::check_for_template_tags_with_the_same_name"
+      ]
+    }
+  ]
+}

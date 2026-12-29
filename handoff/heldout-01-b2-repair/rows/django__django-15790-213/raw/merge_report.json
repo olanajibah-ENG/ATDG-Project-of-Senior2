@@ -1,0 +1,106 @@
+{
+  "arm": "raw",
+  "units_count": 3,
+  "units": 2,
+  "units_included": 2,
+  "units_excluded": 1,
+  "excluded_units": [
+    {
+      "unit_id": "django/core/checks/templates.py::check_string_if_invalid_is_string",
+      "classification": "syntax_error",
+      "detail": "invalid syntax"
+    }
+  ],
+  "units_deduped": 2,
+  "empty": false,
+  "skipped": 1,
+  "problems": [
+    "0000_01.py: syntax error (invalid syntax)"
+  ],
+  "warnings": [
+    "0000_00.py: b1\\results\\django__django-15790-213\\raw_units\\0000_00.py:1:1: 'pytest' imported but unused",
+    "0000_02.py: b1\\results\\django__django-15790-213\\raw_units\\0000_02.py:1:1: 'pytest' imported but unused",
+    "0000_02.py: b1\\results\\django__django-15790-213\\raw_units\\0000_02.py:4:1: 'collections.defaultdict' imported but unused",
+    "merged: merged_test.py:3:1: 'django.conf.settings' imported but unused",
+    "merged: merged_test.py:6:1: 'collections.defaultdict' imported but unused"
+  ],
+  "tests": {
+    "test_check_setting_app_dirs_loaders__unit_1": "django/core/checks/templates.py::check_setting_app_dirs_loaders",
+    "test_check_setting_app_dirs_loaders__unit_2": "django/core/checks/templates.py::check_setting_app_dirs_loaders",
+    "test_check_setting_app_dirs_loaders__unit_3": "django/core/checks/templates.py::check_setting_app_dirs_loaders",
+    "test_check_for_template_tags_with_the_same_name__unit_1": "django/core/checks/templates.py::check_for_template_tags_with_the_same_name",
+    "test_check_for_template_tags_with_the_same_name__unit_2": "django/core/checks/templates.py::check_for_template_tags_with_the_same_name",
+    "test_check_for_template_tags_with_the_same_name__unit_3": "django/core/checks/templates.py::check_for_template_tags_with_the_same_name"
+  },
+  "renames": {},
+  "unplanned_units": [],
+  "ok": true,
+  "unit_source_map": {
+    "test_check_setting_app_dirs_loaders__unit_1": {
+      "unit_id": "django/core/checks/templates.py::check_setting_app_dirs_loaders",
+      "file": "0000_00.py",
+      "lines": [
+        16,
+        19
+      ]
+    },
+    "test_check_setting_app_dirs_loaders__unit_2": {
+      "unit_id": "django/core/checks/templates.py::check_setting_app_dirs_loaders",
+      "file": "0000_00.py",
+      "lines": [
+        21,
+        24
+      ]
+    },
+    "test_check_setting_app_dirs_loaders__unit_3": {
+      "unit_id": "django/core/checks/templates.py::check_setting_app_dirs_loaders",
+      "file": "0000_00.py",
+      "lines": [
+        26,
+        29
+      ]
+    },
+    "_make_templates_cfg": {
+      "unit_id": "django/core/checks/templates.py::check_for_template_tags_with_the_same_name",
+      "file": "0000_02.py",
+      "lines": [
+        8,
+        12
+      ]
+    },
+    "test_check_for_template_tags_with_the_same_name__unit_1": {
+      "unit_id": "django/core/checks/templates.py::check_for_template_tags_with_the_same_name",
+      "file": "0000_02.py",
+      "lines": [
+        31,
+        34
+      ]
+    },
+    "test_check_for_template_tags_with_the_same_name__unit_2": {
+      "unit_id": "django/core/checks/templates.py::check_for_template_tags_with_the_same_name",
+      "file": "0000_02.py",
+      "lines": [
+        36,
+        44
+      ]
+    },
+    "test_check_for_template_tags_with_the_same_name__unit_3": {
+      "unit_id": "django/core/checks/templates.py::check_for_template_tags_with_the_same_name",
+      "file": "0000_02.py",
+      "lines": [
+        46,
+        52
+      ]
+    }
+  },
+  "unit_line_ranges": {
+    "django/core/checks/templates.py::check_for_template_tags_with_the_same_name": [
+      8,
+      52
+    ],
+    "django/core/checks/templates.py::check_setting_app_dirs_loaders": [
+      16,
+      29
+    ]
+  }
+}
