@@ -1,0 +1,9 @@
+{
+  "id": "django__django-15790-213",
+  "repo": "django/django",
+  "instance_id": "django__django-15790",
+  "version": "4.2",
+  "code_file": "django/core/checks/templates.py",
+  "base_commit": "c627226d05dd52aef59447dcfb29cec2c2b11b8a",
+  "image": "kdjain/swe-bench-django_django-testbed:4.2"
+}

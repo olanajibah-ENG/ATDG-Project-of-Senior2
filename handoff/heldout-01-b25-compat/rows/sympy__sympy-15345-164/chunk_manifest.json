@@ -1,0 +1,14 @@
+{
+  "chunk_count": 1,
+  "unit_count": 2,
+  "no_output_reason": null,
+  "chunks": [
+    {
+      "index": 0,
+      "units": [
+        "sympy/printing/mathematica.py::MCodePrinter.__init__",
+        "sympy/printing/mathematica.py::mathematica_code"
+      ]
+    }
+  ]
+}

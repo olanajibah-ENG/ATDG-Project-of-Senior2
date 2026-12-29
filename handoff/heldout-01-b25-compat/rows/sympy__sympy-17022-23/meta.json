@@ -1,0 +1,9 @@
+{
+  "id": "sympy__sympy-17022-23",
+  "repo": "sympy/sympy",
+  "instance_id": "sympy__sympy-17022",
+  "version": "1.5",
+  "code_file": "sympy/printing/pycode.py",
+  "base_commit": "f91de695585c1fbc7d4f49ee061f64fcb1c2c4d8",
+  "image": "kdjain/swe-bench-sympy_sympy-testbed:1.5"
+}
