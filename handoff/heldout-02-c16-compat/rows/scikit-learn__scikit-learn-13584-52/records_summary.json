@@ -1,0 +1,32 @@
+[
+  {
+    "unit_id": "sklearn/utils/_pprint.py::KeyValTuple.__repr__",
+    "status": "raw_generated",
+    "reason_code": null,
+    "transport_status": 200,
+    "file": "0000_00.py",
+    "requests": 1,
+    "syntax": "ok",
+    "finish": "stop"
+  },
+  {
+    "unit_id": "sklearn/utils/_pprint.py::_EstimatorPrettyPrinter.__init__",
+    "status": "raw_generated",
+    "reason_code": null,
+    "transport_status": 200,
+    "file": "0000_01.py",
+    "requests": 1,
+    "syntax": "ok",
+    "finish": "stop"
+  },
+  {
+    "unit_id": "sklearn/utils/_pprint.py::_EstimatorPrettyPrinter.format",
+    "status": "raw_generated",
+    "reason_code": null,
+    "transport_status": 200,
+    "file": "0000_02.py",
+    "requests": 1,
+    "syntax": "ok",
+    "finish": "stop"
+  }
+]

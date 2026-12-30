@@ -1,0 +1,32 @@
+[
+  {
+    "unit_id": "django/views/static.py::serve",
+    "status": "raw_generated",
+    "reason_code": null,
+    "transport_status": 200,
+    "file": "0000_00.py",
+    "requests": 1,
+    "syntax": "ok",
+    "finish": "stop"
+  },
+  {
+    "unit_id": "django/views/static.py::directory_index",
+    "status": "raw_generated",
+    "reason_code": null,
+    "transport_status": 200,
+    "file": "0000_01.py",
+    "requests": 1,
+    "syntax": "ok",
+    "finish": "stop"
+  },
+  {
+    "unit_id": "django/views/static.py::was_modified_since",
+    "status": "raw_generated",
+    "reason_code": null,
+    "transport_status": 200,
+    "file": "0000_02.py",
+    "requests": 1,
+    "syntax": "ok",
+    "finish": "stop"
+  }
+]

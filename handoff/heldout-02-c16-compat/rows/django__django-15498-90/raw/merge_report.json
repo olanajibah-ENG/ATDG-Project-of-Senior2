@@ -1,0 +1,119 @@
+{
+  "arm": "raw",
+  "units_count": 3,
+  "units": 3,
+  "units_included": 3,
+  "units_excluded": 0,
+  "excluded_units": [],
+  "units_deduped": 3,
+  "empty": false,
+  "skipped": 0,
+  "problems": [],
+  "warnings": [
+    "0000_00.py: c1\\results\\django__django-15498-90\\raw_units\\0000_00.py:2:1: 'tempfile' imported but unused",
+    "0000_00.py: c1\\results\\django__django-15498-90\\raw_units\\0000_00.py:3:1: 'os' imported but unused",
+    "0000_00.py: c1\\results\\django__django-15498-90\\raw_units\\0000_00.py:4:1: 'pathlib.Path' imported but unused",
+    "0000_00.py: c1\\results\\django__django-15498-90\\raw_units\\0000_00.py:20:1: 'django.http.Http404' imported but unused",
+    "0000_00.py: c1\\results\\django__django-15498-90\\raw_units\\0000_00.py:20:1: 'django.http.HttpResponseNotModified' imported but unused",
+    "0000_00.py: c1\\results\\django__django-15498-90\\raw_units\\0000_00.py:21:1: 'django.views.static.serve' imported but unused",
+    "0000_01.py: c1\\results\\django__django-15498-90\\raw_units\\0000_01.py:1:1: 'pytest' imported but unused",
+    "0000_01.py: c1\\results\\django__django-15498-90\\raw_units\\0000_01.py:2:1: 'pathlib.Path' imported but unused",
+    "0000_02.py: c1\\results\\django__django-15498-90\\raw_units\\0000_02.py:1:1: 'pytest' imported but unused",
+    "merged: merged_test.py:4:1: 'os' imported but unused",
+    "merged: merged_test.py:8:1: 'django.http.Http404' imported but unused",
+    "merged: merged_test.py:8:1: 'django.http.HttpResponseNotModified' imported but unused",
+    "merged: merged_test.py:10:1: 'django.views.static.serve' imported but unused"
+  ],
+  "tests": {
+    "Request": "django/views/static.py::serve",
+    "test_directory_index__unit_1": "django/views/static.py::directory_index",
+    "test_directory_index__unit_2": "django/views/static.py::directory_index",
+    "test_was_modified_since__unit_1": "django/views/static.py::was_modified_since",
+    "test_was_modified_since__unit_2": "django/views/static.py::was_modified_since",
+    "test_was_modified_since__unit_3": "django/views/static.py::was_modified_since",
+    "test_was_modified_since__unit_4": "django/views/static.py::was_modified_since"
+  },
+  "renames": {},
+  "unplanned_units": [],
+  "ok": true,
+  "unit_source_map": {
+    "_make_request": {
+      "unit_id": "django/views/static.py::serve",
+      "file": "0000_00.py",
+      "lines": [
+        12,
+        17
+      ]
+    },
+    "django_test_env": {
+      "unit_id": "django/views/static.py::serve",
+      "file": "0000_00.py",
+      "lines": [
+        19,
+        21
+      ]
+    },
+    "test_directory_index__unit_1": {
+      "unit_id": "django/views/static.py::directory_index",
+      "file": "0000_01.py",
+      "lines": [
+        30,
+        41
+      ]
+    },
+    "test_directory_index__unit_2": {
+      "unit_id": "django/views/static.py::directory_index",
+      "file": "0000_01.py",
+      "lines": [
+        43,
+        53
+      ]
+    },
+    "test_was_modified_since__unit_1": {
+      "unit_id": "django/views/static.py::was_modified_since",
+      "file": "0000_02.py",
+      "lines": [
+        55,
+        57
+      ]
+    },
+    "test_was_modified_since__unit_2": {
+      "unit_id": "django/views/static.py::was_modified_since",
+      "file": "0000_02.py",
+      "lines": [
+        59,
+        61
+      ]
+    },
+    "test_was_modified_since__unit_3": {
+      "unit_id": "django/views/static.py::was_modified_since",
+      "file": "0000_02.py",
+      "lines": [
+        63,
+        65
+      ]
+    },
+    "test_was_modified_since__unit_4": {
+      "unit_id": "django/views/static.py::was_modified_since",
+      "file": "0000_02.py",
+      "lines": [
+        67,
+        69
+      ]
+    }
+  },
+  "unit_line_ranges": {
+    "django/views/static.py::serve": [
+      12,
+      21
+    ],
+    "django/views/static.py::directory_index": [
+      30,
+      53
+    ],
+    "django/views/static.py::was_modified_since": [
+      55,
+      69
+    ]
+  }
+}

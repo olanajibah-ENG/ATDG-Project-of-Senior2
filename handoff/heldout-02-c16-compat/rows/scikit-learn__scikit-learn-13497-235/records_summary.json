@@ -1,0 +1,22 @@
+[
+  {
+    "unit_id": "sklearn/feature_selection/mutual_info_.py::mutual_info_regression",
+    "status": "raw_generated",
+    "reason_code": null,
+    "transport_status": 200,
+    "file": "0000_00.py",
+    "requests": 1,
+    "syntax": "ok",
+    "finish": "stop"
+  },
+  {
+    "unit_id": "sklearn/feature_selection/mutual_info_.py::mutual_info_classif",
+    "status": "raw_generated",
+    "reason_code": null,
+    "transport_status": 200,
+    "file": "0000_01.py",
+    "requests": 1,
+    "syntax": "ok",
+    "finish": "stop"
+  }
+]

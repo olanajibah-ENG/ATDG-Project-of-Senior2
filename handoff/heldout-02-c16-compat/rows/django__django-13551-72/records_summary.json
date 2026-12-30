@@ -1,0 +1,32 @@
+[
+  {
+    "unit_id": "django/contrib/auth/tokens.py::PasswordResetTokenGenerator.__init__",
+    "status": "raw_generated",
+    "reason_code": null,
+    "transport_status": 200,
+    "file": "0000_00.py",
+    "requests": 1,
+    "syntax": "ok",
+    "finish": "stop"
+  },
+  {
+    "unit_id": "django/contrib/auth/tokens.py::PasswordResetTokenGenerator.make_token",
+    "status": "syntax_error",
+    "reason_code": "syntax_error",
+    "transport_status": 200,
+    "file": "0000_01.py",
+    "requests": 1,
+    "syntax": "error",
+    "finish": "length"
+  },
+  {
+    "unit_id": "django/contrib/auth/tokens.py::PasswordResetTokenGenerator.check_token",
+    "status": "raw_generated",
+    "reason_code": null,
+    "transport_status": 200,
+    "file": "0000_02.py",
+    "requests": 1,
+    "syntax": "ok",
+    "finish": "stop"
+  }
+]

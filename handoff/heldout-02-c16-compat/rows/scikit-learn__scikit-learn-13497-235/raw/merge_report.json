@@ -1,0 +1,102 @@
+{
+  "arm": "raw",
+  "units_count": 2,
+  "units": 2,
+  "units_included": 2,
+  "units_excluded": 0,
+  "excluded_units": [],
+  "units_deduped": 1,
+  "empty": false,
+  "skipped": 0,
+  "problems": [],
+  "warnings": [],
+  "tests": {
+    "test_mutual_info_regression__unit_1": "sklearn/feature_selection/mutual_info_.py::mutual_info_regression",
+    "test_mutual_info_regression__unit_2": "sklearn/feature_selection/mutual_info_.py::mutual_info_regression",
+    "test_mutual_info_regression__unit_3": "sklearn/feature_selection/mutual_info_.py::mutual_info_regression",
+    "test_mutual_info_regression__unit_4": "sklearn/feature_selection/mutual_info_.py::mutual_info_regression",
+    "test_mutual_info_classif__unit_1": "sklearn/feature_selection/mutual_info_.py::mutual_info_classif",
+    "test_mutual_info_classif__unit_2": "sklearn/feature_selection/mutual_info_.py::mutual_info_classif",
+    "test_mutual_info_classif__unit_3": "sklearn/feature_selection/mutual_info_.py::mutual_info_classif",
+    "test_mutual_info_classif__unit_4": "sklearn/feature_selection/mutual_info_.py::mutual_info_classif"
+  },
+  "renames": {},
+  "unplanned_units": [],
+  "ok": true,
+  "unit_source_map": {
+    "test_mutual_info_regression__unit_1": {
+      "unit_id": "sklearn/feature_selection/mutual_info_.py::mutual_info_regression",
+      "file": "0000_00.py",
+      "lines": [
+        11,
+        18
+      ]
+    },
+    "test_mutual_info_regression__unit_2": {
+      "unit_id": "sklearn/feature_selection/mutual_info_.py::mutual_info_regression",
+      "file": "0000_00.py",
+      "lines": [
+        21,
+        27
+      ]
+    },
+    "test_mutual_info_regression__unit_3": {
+      "unit_id": "sklearn/feature_selection/mutual_info_.py::mutual_info_regression",
+      "file": "0000_00.py",
+      "lines": [
+        30,
+        39
+      ]
+    },
+    "test_mutual_info_regression__unit_4": {
+      "unit_id": "sklearn/feature_selection/mutual_info_.py::mutual_info_regression",
+      "file": "0000_00.py",
+      "lines": [
+        42,
+        49
+      ]
+    },
+    "test_mutual_info_classif__unit_1": {
+      "unit_id": "sklearn/feature_selection/mutual_info_.py::mutual_info_classif",
+      "file": "0000_01.py",
+      "lines": [
+        54,
+        58
+      ]
+    },
+    "test_mutual_info_classif__unit_2": {
+      "unit_id": "sklearn/feature_selection/mutual_info_.py::mutual_info_classif",
+      "file": "0000_01.py",
+      "lines": [
+        60,
+        64
+      ]
+    },
+    "test_mutual_info_classif__unit_3": {
+      "unit_id": "sklearn/feature_selection/mutual_info_.py::mutual_info_classif",
+      "file": "0000_01.py",
+      "lines": [
+        66,
+        71
+      ]
+    },
+    "test_mutual_info_classif__unit_4": {
+      "unit_id": "sklearn/feature_selection/mutual_info_.py::mutual_info_classif",
+      "file": "0000_01.py",
+      "lines": [
+        73,
+        78
+      ]
+    }
+  },
+  "unit_line_ranges": {
+    "sklearn/feature_selection/mutual_info_.py::mutual_info_regression": [
+      11,
+      49
+    ],
+    "sklearn/feature_selection/mutual_info_.py::mutual_info_classif": [
+      54,
+      78
+    ]
+  }
+}
