@@ -155,7 +155,7 @@ jobs:
           echo "SWEBENCH_DOCKER_FORK_DIR=$PWD/harness" > harness/.env
 
       - name: Show Scikit-learn tracebacks for C1.5
-        if: inputs.label == 'heldout-02-c15-compat' && inputs.arm == 'raw' && startsWith(matrix.group.image, 'kdjain/swe-bench-scikit-learn_scikit-learn-instance:')
+        if: (inputs.label == 'heldout-02-c15-compat' || inputs.label == 'heldout-02-c16-compat') && inputs.arm == 'raw' && startsWith(matrix.group.image, 'kdjain/swe-bench-scikit-learn_scikit-learn-instance:')
         run: |
           python - <<'PY'
           from pathlib import Path
@@ -167,7 +167,7 @@ jobs:
           updated = source.replace(key, key[:-1] + '.replace("--tb=no", "--tb=long"),')
           compile(updated, str(p), "exec")
           p.write_text(updated, encoding="utf-8")
-          print("C1.5 Scikit-learn diagnostics enabled: --tb=long")
+          print("C1.5/C1.6 Scikit-learn diagnostics enabled: --tb=long")
           PY
 
       - name: Pull the image, run its rows, record the result, delete the image
